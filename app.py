@@ -153,6 +153,8 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
         st.metric('Contratos 2026 identificados sin duplicados idénticos', len(candidates))
         st.caption(f'{missing} sin obligaciones en la base; {len(conflicts)} filas con referencias contradictorias se omiten; {removed} duplicados idénticos consolidados.')
         st.caption('Se incluyen los estados reportados en la base, sin filtrar por estado. Los certificados quedan como borradores para revisión y firma.')
+        if not candidates and not conflicts:
+            st.warning('La base no devolvió contratos de 2026 con rol_atenea = Contratante.')
         if candidates:
             st.dataframe(_contract_preview(candidates[:20]), hide_index=True)
             if len(candidates) > 20:
@@ -223,7 +225,7 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
     if removed:
         st.caption(f'{removed} filas idénticas se consolidaron para evitar certificados duplicados.')
     if not matches:
-        st.info('No se encontraron contratos para generar.')
+        st.info('No se encontraron contratos con rol_atenea = Contratante para los criterios ingresados.')
         return
     if len(matches) > 1000:
         st.warning(f'Se encontraron {len(matches)} contratos. Reduce la lista o consulta por grupos de hasta 1.000 para seleccionar y descargar con seguridad.')
