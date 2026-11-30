@@ -23,17 +23,22 @@ def setting(key, default=''):
 
 
 @st.cache_data(ttl=3600, max_entries=4, show_spinner=False)
+def catalog_from_csv(_data, content_hash):
+    # The digest is the cache key; the remote CSV is downloaded before this function is called.
+    return parse_csv(_data)
+
+
 def oracle_catalog(par_url):
-    return parse_csv(download_oracle(par_url))
+    data = download_oracle(par_url)
+    return catalog_from_csv(data, hashlib.sha256(data).hexdigest())
 
 
-@st.cache_data(ttl=3600, max_entries=4, show_spinner=False)
 def uploaded_catalog(data):
-    return parse_csv(data)
+    return catalog_from_csv(data, hashlib.sha256(data).hexdigest())
 
 
 def reset_result():
-    for key in ('results', 'catalog', 'selected_key', 'selected_rule', 'prepared', 'output', 'output_state', 'extraction_token', 'secop', 'secop_zip', 'show_inventory'):
+    for key in ('results', 'catalog', 'catalog_loaded_at', 'catalog_loaded_source', 'selected_key', 'selected_rule', 'prepared', 'output', 'output_state', 'extraction_token', 'secop', 'secop_zip', 'show_inventory'):
         st.session_state.pop(key, None)
 
 
@@ -57,9 +62,9 @@ def main():
             par_url = st.text_input('URL de la base maestra', value=setting('SECOP_CSV_URL') or setting('ORACLE_PAR_URL'), type='password', key='par_url')
             upload = st.file_uploader('CSV alternativo (opcional)', type=['csv'], key='base_csv')
             if st.button('Actualizar base', key='refresh'):
-                oracle_catalog.clear()
+                catalog_from_csv.clear()
                 reset_result()
-                st.success('La próxima búsqueda cargará la base nuevamente.')
+                st.success('La próxima búsqueda descargará la base maestra nuevamente.')
         with st.expander('Datos de expedición'):
             issued = st.date_input('Fecha del documento', value=datetime.now(ZoneInfo('America/Bogota')).date())
             signer = st.text_input('Nombre del firmante (opcional)', value=setting('FIRMANTE'))
@@ -88,6 +93,8 @@ def main():
                 matches = search(catalog, query, mode)
             st.session_state['catalog'] = catalog
             st.session_state['results'] = matches
+            st.session_state['catalog_loaded_at'] = datetime.now(ZoneInfo('America/Bogota'))
+            st.session_state['catalog_loaded_source'] = 'CSV alternativo' if upload_data else 'Base maestra'
         except SourceError as e:
             st.error(str(e))
             return
@@ -101,6 +108,9 @@ def main():
         st.info(f'Hay {len(matches)} coincidencias. Agrega palabras o el año para acotar a un máximo de 200.')
         return
     st.caption(f'{len(matches)} coincidencia(s). La selección usa el ID de contrato y la fila de la base.')
+    loaded_at = st.session_state.get('catalog_loaded_at')
+    if loaded_at:
+        st.caption(f"{st.session_state['catalog_loaded_source']} consultado el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).")
     by_key = {c.key: c for c in matches}
     selection = st.selectbox('Selecciona el contrato', list(by_key), index=0 if len(matches) == 1 else None,
         format_func=lambda k: f'{by_key[k].fields["referencia"]} · {by_key[k].fields["contratista"]} · {by_key[k].fields["id_contrato"]} · fila {by_key[k].row_number}',
