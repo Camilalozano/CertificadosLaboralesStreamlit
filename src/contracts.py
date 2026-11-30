@@ -1,4 +1,4 @@
-"""Lectura del CSV maestro y b�squeda sin seleccionar coincidencias ambiguas."""
+"""Lectura del CSV maestro y búsqueda sin seleccionar coincidencias ambiguas."""
 import csv
 import hashlib
 import io
@@ -22,7 +22,7 @@ FIELDS = {
     'plazo': ['duraci_n_del_contrato (contratos_electronicos)', 'duracion_contrato'],
     'estado': ['estado_contrato (contratos_electronicos)', 'estado_contrato'],
     'url': ['urlproceso (contratos_electronicos)', 'urlproceso'],
-    'obligaciones': ['obligaciones_espec�ficas', 'obligaciones_especificas'],
+    'obligaciones': ['obligaciones_específicas', 'obligaciones_especificas'],
 }
 
 
@@ -41,20 +41,20 @@ def reference_key(value):
 
 
 def contract_year(contract):
-    """El a�o contractual se obtiene de la referencia, nunca del a�o de descarga."""
+    """El año contractual se obtiene de la referencia, nunca del año de descarga."""
     years = set(re.findall(r'(?<!\d)(20\d{2})(?!\d)', contract.fields['referencia']))
     if len(years) == 1:
         return int(years.pop()), 'referencia del contrato'
     if len(years) > 1:
-        return None, 'referencia con varios a�os'
+        return None, 'referencia con varios años'
     for value, origin in [
         (contract.raw.get('fecha_de_firma (contratos_electronicos)'), 'fecha de firma'),
-        (contract.raw.get('a�o_inferido'), 'a�o reportado en la base'),
+        (contract.raw.get('año_inferido'), 'año reportado en la base'),
     ]:
         match = re.match(r'^(20\d{2})(?:\D|$)', text(value))
         if match:
             return int(match[1]), origin
-    return None, 'a�o no identificado'
+    return None, 'año no identificado'
 
 
 @dataclass
@@ -89,11 +89,11 @@ def parse_csv(data):
     try:
         headers = [c.strip() for c in next(reader)]
     except (StopIteration, csv.Error):
-        raise SourceError('El CSV no contiene encabezados v�lidos.') from None
+        raise SourceError('El CSV no contiene encabezados válidos.') from None
     if len(headers) != len(set(headers)):
         raise SourceError('El CSV contiene encabezados duplicados.')
     if not any(h in headers for h in FIELDS['referencia']) or not any(h in headers for h in FIELDS['objeto']):
-        raise SourceError('Faltan las columnas de referencia del contrato y/o descripci�n del proceso.')
+        raise SourceError('Faltan las columnas de referencia del contrato y/o descripción del proceso.')
     contracts = []
     try:
         for row_number, values in enumerate(reader, 2):
@@ -102,7 +102,7 @@ def parse_csv(data):
             if not values or not any(v.strip() for v in values):
                 continue
             if len(values) != len(headers):
-                raise SourceError(f'La fila {row_number} tiene un n�mero de columnas incompatible.')
+                raise SourceError(f'La fila {row_number} tiene un número de columnas incompatible.')
             raw = dict(zip(headers, values))
             fields = {key: next((text(raw[c]) for c in cols if text(raw.get(c))), '')
                       for key, cols in FIELDS.items()}
@@ -120,17 +120,16 @@ def parse_csv(data):
 def search(catalog, query, mode):
     if not text(query):
         return []
-    if mode == 'N�mero del contrato':
+    if mode == 'Número del contrato':
         q = reference_key(query)
         exact = [c for c in catalog.contracts if reference_key(c.fields['referencia']) == q
                  or reference_key(c.fields['id_contrato']) == q]
         if exact:
             return exact
-        # Un n�mero corto encuentra el segmento completo, nunca 12 dentro de 312.
+        # Un número corto encuentra el segmento completo, nunca 12 dentro de 312.
         if re.fullmatch(r'\d+', q):
             return [c for c in catalog.contracts if any(t.isdigit() and int(t) == int(q)
                     for t in re.split(r'\D+', c.fields['referencia']) if t)]
         return [c for c in catalog.contracts if q in reference_key(c.fields['referencia'])]
     terms = re.findall(r'\w+', fold(query))
     return [c for c in catalog.contracts if all(t in fold(c.fields['objeto']) for t in terms)]
-
