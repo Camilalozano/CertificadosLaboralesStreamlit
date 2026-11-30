@@ -13,6 +13,8 @@ from src.network import SourceError, download_oracle, allowed_url, DOCUMENT_HOST
 from src.obligations import extract
 from src.certificate import build_certificate, limpiar_nombre_archivo
 from src.workflow import prepare, fingerprint, audit, extract_document
+from src.bulk import contracts_for_year, find_bulk_matches, build_bulk_archive, has_obligations
+from src.obligations import from_text
 
 
 def setting(key, default=''):
@@ -51,6 +53,198 @@ def apply_extraction(prepared, pdf, name, year, url='', document=None):
             'document': document or {'nombre_archivo': name, 'url_descarga_documento': url}}
 
 
+def _load_bulk_catalog(upload_data, par_url):
+    if upload_data:
+        return uploaded_catalog(upload_data)
+    return oracle_catalog(par_url)
+
+
+def _show_bulk_archive(mode):
+    output = st.session_state.get('bulk_output')
+    if not output or output.get('mode') != mode:
+        return
+    st.success(f"ZIP preparado: {output['generated']} certificados generados y {output['skipped']} registros omitidos.")
+    st.download_button('Descargar ZIP de certificados', output['data'], output['filename'],
+                       'application/zip', key='download_bulk_' + mode)
+
+
+def _generate_bulk(mode, contracts, issued, signer, role, logo, pre_skipped=None):
+    progress = st.progress(0, text='Preparando los certificados…')
+
+    def update_progress(completed, total):
+        fraction = completed / total if total else 1.0
+        progress.progress(fraction, text=f'Generando certificados: {completed} de {total}')
+
+    try:
+        data, generated, skipped = build_bulk_archive(
+            contracts, issued, signer, role, logo, pre_skipped=pre_skipped,
+            progress_callback=update_progress,
+        )
+        suffix = '2026' if mode == '2026' else 'seleccionados'
+        filename = f'Certificados_ATENEA_{suffix}_{issued:%Y%m%d}.zip'
+        st.session_state['bulk_output'] = {
+            'mode': mode, 'data': data, 'filename': filename,
+            'generated': generated, 'skipped': skipped,
+        }
+        if generated == 0:
+            st.warning('No se generaron certificados; el ZIP contiene el resultado de revisión.')
+    except SourceError as error:
+        st.error(str(error))
+
+
+def _contract_preview(contracts):
+    return [{
+        'Contrato': c.fields.get('referencia', ''),
+        'Contratista': c.fields.get('contratista', ''),
+        'Identificación': c.fields.get('documento', ''),
+        'Año': contract_year(c)[0] or '',
+        'Estado reportado': c.fields.get('estado', ''),
+        'Fila de la base': c.row_number,
+        'Obligaciones': 'Disponibles' if has_obligations(c) else 'Vacías',
+    } for c in contracts]
+
+
+def render_bulk(issued, signer, role, logo, upload_data, par_url):
+    st.subheader('Descargas masivas de certificados')
+    st.caption('Los certificados se generan desde la base maestra y se entregan en un ZIP.')
+    if not upload_data and not par_url:
+        st.info('Configura ORACLE_PAR_URL en los secretos de Streamlit para cargar la base maestra.')
+        return
+
+    option = st.radio(
+        'Opción de descarga',
+        ['Todos los contratos de 2026', 'Por números, cédulas o nombres'],
+        horizontal=True,
+        key='bulk_option',
+    )
+
+    if option == 'Todos los contratos de 2026':
+        if st.button('Cargar contratos 2026', type='primary', key='bulk_load_2026'):
+            st.session_state.pop('bulk_output', None)
+            try:
+                with st.spinner('Descargando la base maestra y filtrando contratos de 2026…'):
+                    catalog = _load_bulk_catalog(upload_data, par_url)
+                    candidates, conflicts, removed = contracts_for_year(catalog, 2026)
+                st.session_state['bulk_candidates_2026'] = candidates
+                st.session_state['bulk_conflicts_2026'] = conflicts
+                st.session_state['bulk_removed_2026'] = removed
+                st.session_state['bulk_loaded_2026_at'] = datetime.now(ZoneInfo('America/Bogota'))
+                st.session_state['bulk_loaded_2026_source'] = 'CSV alternativo' if upload_data else 'Base maestra'
+            except SourceError as error:
+                st.error(str(error))
+                return
+
+        candidates = st.session_state.get('bulk_candidates_2026')
+        if candidates is None:
+            return
+        conflicts = st.session_state.get('bulk_conflicts_2026', [])
+        removed = st.session_state.get('bulk_removed_2026', 0)
+        loaded_at = st.session_state.get('bulk_loaded_2026_at')
+        source = st.session_state.get('bulk_loaded_2026_source', 'Base maestra')
+        st.caption(f'{source} consultada el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).')
+        missing = sum(not has_obligations(c) for c in candidates)
+        st.metric('Contratos 2026 identificados sin duplicados idénticos', len(candidates))
+        st.caption(f'{missing} sin obligaciones en la base; {len(conflicts)} filas con referencias contradictorias se omiten; {removed} duplicados idénticos consolidados.')
+        st.caption('Se incluyen los estados reportados en la base, sin filtrar por estado. Los certificados quedan como borradores para revisión y firma.')
+        if candidates:
+            st.dataframe(_contract_preview(candidates[:20]), hide_index=True)
+            if len(candidates) > 20:
+                st.caption('La tabla muestra los primeros 20; el ZIP procesa todos los contratos identificados.')
+        if conflicts:
+            with st.expander('Revisar referencias con datos contradictorios'):
+                st.dataframe(_contract_preview(conflicts[:100]), hide_index=True)
+                if len(conflicts) > 100:
+                    st.caption(f'Se muestran 100 de {len(conflicts)} filas contradictorias; ninguna se incluirá automáticamente.')
+        if st.button('Generar ZIP de certificados 2026', type='primary', key='bulk_generate_2026',
+                     disabled=not candidates and not conflicts):
+            pre_skipped = [(c, 'Referencia repetida con datos contractuales distintos; requiere revisión.')
+                           for c in conflicts]
+            _generate_bulk('2026', candidates, issued, signer, role, logo.getvalue() if logo else None,
+                           pre_skipped=pre_skipped)
+        _show_bulk_archive('2026')
+        return
+
+    identifier_type = st.radio(
+        'Buscar cada línea por',
+        ['Número de contrato', 'Cédula', 'Nombre'],
+        horizontal=True,
+        key='bulk_identifier_type',
+    )
+    input_text = st.text_area(
+        'Contratos, cédulas o nombres (uno por línea)',
+        height=140,
+        placeholder='ATENEA-123-2026\n1234567890\nNombre Apellido',
+        key='bulk_query_text',
+    )
+    query_signature = hashlib.sha256(
+        (identifier_type + '\n' + input_text + '\n' +
+         (hashlib.sha256(upload_data).hexdigest() if upload_data else par_url)).encode('utf-8')
+    ).hexdigest()[:12]
+
+    if st.button('Buscar coincidencias', type='primary', key='bulk_search'):
+        st.session_state.pop('bulk_output', None)
+        try:
+            with st.spinner('Descargando la base maestra y resolviendo los criterios…'):
+                catalog = _load_bulk_catalog(upload_data, par_url)
+                matches, resolutions, unmatched, removed = find_bulk_matches(catalog, identifier_type, input_text)
+            st.session_state['bulk_matches'] = matches
+            st.session_state['bulk_resolutions'] = resolutions
+            st.session_state['bulk_unmatched'] = unmatched
+            st.session_state['bulk_removed'] = removed
+            st.session_state['bulk_query_signature'] = query_signature
+            st.session_state['bulk_loaded_at'] = datetime.now(ZoneInfo('America/Bogota'))
+            st.session_state['bulk_loaded_source'] = 'CSV alternativo' if upload_data else 'Base maestra'
+            st.session_state.pop('bulk_selected_' + query_signature, None)
+        except SourceError as error:
+            st.error(str(error))
+            return
+
+    if st.session_state.get('bulk_query_signature') != query_signature:
+        return
+    matches = st.session_state.get('bulk_matches', [])
+    loaded_at = st.session_state.get('bulk_loaded_at')
+    source = st.session_state.get('bulk_loaded_source', 'Base maestra')
+    if loaded_at:
+        st.caption(f'{source} consultada el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).')
+    resolutions = st.session_state.get('bulk_resolutions', [])
+    if resolutions:
+        st.dataframe(resolutions, hide_index=True)
+    unmatched = st.session_state.get('bulk_unmatched', [])
+    if unmatched:
+        st.warning('Sin coincidencias: ' + ', '.join(unmatched))
+    removed = st.session_state.get('bulk_removed', 0)
+    if removed:
+        st.caption(f'{removed} filas idénticas se consolidaron para evitar certificados duplicados.')
+    if not matches:
+        st.info('No se encontraron contratos para generar.')
+        return
+    if len(matches) > 1000:
+        st.warning(f'Se encontraron {len(matches)} contratos. Reduce la lista o consulta por grupos de hasta 1.000 para seleccionar y descargar con seguridad.')
+        return
+
+    st.caption(f'{len(matches)} contrato(s) encontrados. Revisa la lista y desmarca los que no quieras incluir.')
+    st.dataframe(_contract_preview(matches[:20]), hide_index=True)
+    if len(matches) > 20:
+        st.caption('La tabla muestra los primeros 20; puedes revisar el conjunto completo en la selección.')
+    option_labels = {
+        c.key: f"{c.fields.get('referencia', '')} · {c.fields.get('contratista', '')} · ID {c.fields.get('id_contrato', '')} · fila {c.row_number}"
+        for c in matches
+    }
+    selection_key = 'bulk_selected_' + query_signature
+    selected_keys = st.multiselect(
+        'Contratos a incluir en el ZIP',
+        options=list(option_labels),
+        default=list(option_labels),
+        format_func=lambda key: option_labels.get(key, key),
+        key=selection_key,
+    )
+    selected = [c for c in matches if c.key in set(selected_keys)]
+    if st.button('Generar ZIP de certificados seleccionados', type='primary', key='bulk_generate_selected',
+                 disabled=not selected):
+        _generate_bulk('selected', selected, issued, signer, role, logo.getvalue() if logo else None)
+    _show_bulk_archive('selected')
+
+
 def main():
     st.set_page_config(page_title='Certificaciones contractuales · ATENEA', page_icon='📄', layout='wide')
     st.title('Certificaciones laborales y contractuales')
@@ -71,10 +265,20 @@ def main():
             role = st.text_input('Cargo', value=setting('CARGO_FIRMANTE', 'Subgerencia de Gestión Administrativa'))
             logo = st.file_uploader('Logo institucional (opcional)', type=['png', 'jpg', 'jpeg'])
         st.caption('El Word queda como borrador para revisión y firma. No se agrega una firma digital.')
+    upload_data = upload.getvalue() if upload else None
+    generation_mode = st.radio(
+        'Modo de generación',
+        ['Certificado individual', 'Descargas masivas'],
+        horizontal=True,
+        key='generation_mode',
+    )
+    if generation_mode == 'Descargas masivas':
+        render_bulk(issued, signer, role, logo, upload_data, par_url)
+        return
+
     st.subheader('1. Buscar contrato')
     mode = st.radio('Buscar por', ['Número del contrato', 'Objeto del contrato'], horizontal=True)
     query = st.text_input('Número u objeto del contrato', placeholder='Ejemplo: ATENEA-003-2025 o palabras del objeto')
-    upload_data = upload.getvalue() if upload else None
     context = fingerprint([mode, query.strip(), hashlib.sha256(upload_data).hexdigest() if upload_data else par_url])
     if st.session_state.get('search_context') != context:
         reset_result()
