@@ -64,8 +64,14 @@ def _show_bulk_archive(mode):
     if not output or output.get('mode') != mode:
         return
     st.success(f"ZIP preparado: {output['generated']} certificados generados y {output['skipped']} registros omitidos.")
-    st.download_button('Descargar ZIP de certificados', output['data'], output['filename'],
-                       'application/zip', key='download_bulk_' + mode)
+    st.download_button(
+        'Descargar ZIP de certificados',
+        output['data'],
+        output['filename'],
+        'application/zip',
+        key='download_bulk_' + mode,
+        on_click='ignore',
+    )
 
 
 def _generate_bulk(mode, contracts, issued, signer, role, logo, pre_skipped=None):
