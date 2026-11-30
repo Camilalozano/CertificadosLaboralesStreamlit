@@ -14,6 +14,14 @@ from .obligations import from_text
 def _is_contratante(contract):
     return fold(contract.fields.get('rol_atenea', '')) == 'CONTRATANTE'
 
+
+def _require_role_column(catalog):
+    if not catalog.contracts or not any(
+        re.sub(r'[^A-Z0-9]', '', fold(column)).startswith('ROLATENEA')
+        for column in catalog.contracts[0].raw
+    ):
+        raise SourceError('La base consultada no contiene la columna rol_atenea; no se pueden filtrar consultas masivas.')
+
 MAX_BULK_ZIP_BYTES = 100 * 1024 * 1024
 
 
@@ -37,7 +45,8 @@ def _deduplicate_exact(contracts):
 
 
 def contracts_for_year(catalog, year=2026):
-    """Devuelve contratos del año, descartando referencias con filas contradictorias."""
+    """Devuelve contratos elegibles del año y descarta referencias contradictorias."""
+    _require_role_column(catalog)
     annual = [c for c in catalog.contracts
               if contract_year(c)[0] == year and _is_contratante(c)]
     unique, removed = _deduplicate_exact(annual)
@@ -63,7 +72,8 @@ def _digits(value):
 
 
 def find_bulk_matches(catalog, identifier_type, input_text):
-    """Resuelve líneas de contratos, cédulas o nombres y devuelve una vista previa."""
+    """Resuelve líneas de contratos, cédulas o nombres para rol Contratante."""
+    _require_role_column(catalog)
     queries = list(dict.fromkeys(line.strip() for line in str(input_text or '').splitlines() if line.strip()))
     matches, resolutions, unmatched = [], [], []
     for query in queries:
