@@ -59,7 +59,7 @@ def main():
         st.header('Fuente de información')
         st.caption('La consulta usa la base maestra contractual. Las obligaciones específicas se toman de su columna consolidada.')
         with st.expander('Configurar o actualizar la conexión'):
-            par_url = st.text_input('URL de la base maestra', value=setting('SECOP_CSV_URL') or setting('ORACLE_PAR_URL'), type='password', key='par_url')
+            par_url = st.text_input('URL de la base maestra', value=setting('ORACLE_PAR_URL') or setting('SECOP_CSV_URL'), type='password', key='par_url')
             upload = st.file_uploader('CSV alternativo (opcional)', type=['csv'], key='base_csv')
             if st.button('Actualizar base', key='refresh'):
                 catalog_from_csv.clear()
@@ -85,7 +85,7 @@ def main():
             st.info('Ingresa el número del contrato o palabras de su objeto.')
             return
         if not upload_data and not par_url:
-            st.info('Configura SECOP_CSV_URL en los secretos de Streamlit o ingresa la URL en el panel lateral.')
+            st.info('Configura ORACLE_PAR_URL en los secretos de Streamlit o ingresa la URL en el panel lateral.')
             return
         try:
             with st.spinner('Consultando la base contractual…'):
