@@ -1,4 +1,4 @@
-"""Preparación auditable del certificado y control de salida desactualizada."""
+"""Preparaci�n auditable del certificado y control de salida desactualizada."""
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -6,7 +6,7 @@ from .contracts import contract_year
 from .documents import lookup_documents, ranked_sources, document_url, has_modifications, source_label, resolve_process
 from .archives import source_pdfs
 from .network import SourceError
-from .obligations import extract
+from .obligations import extract, from_text
 
 
 def fingerprint(value):
@@ -23,13 +23,20 @@ def extract_document(row, year):
             return {'extraction': extraction, 'pdf': pdf, 'document': document}
         except SourceError as error:
             failures.append(str(error))
-    raise SourceError(failures[-1] if failures else 'No se encontró un PDF legible con obligaciones específicas.')
+    raise SourceError(failures[-1] if failures else 'No se encontr� un PDF legible con obligaciones espec�ficas.')
 
 
 def prepare(contract, year=None, documents=None):
     year = year if year is not None else contract_year(contract)[0]
+    database_extraction = from_text(contract.fields.get('obligaciones', ''))
+    if database_extraction:
+        return {
+            'documents': [], 'warnings': [], 'extraction': database_extraction, 'pdf': b'',
+            'document': {'nombre_archivo': 'Base maestra: obligaciones_espec�ficas',
+                         '_fuente': 'base_maestra', '_columna': 'obligaciones_espec�ficas'},
+        }
     if year is None:
-        raise SourceError('Confirme el año del contrato para aplicar la regla documental.')
+        raise SourceError('Confirme el a�o del contrato para aplicar la regla documental.')
     if documents is None:
         process_warning = []
         try:
@@ -43,10 +50,10 @@ def prepare(contract, year=None, documents=None):
         rows, warnings = documents
         warnings = list(warnings)
     if has_modifications(rows):
-        warnings.append('SECOP contiene documentos de modificación. Revise si cambiaron las obligaciones, el plazo o el contratista. La extracción corresponde al documento seleccionado.')
+        warnings.append('SECOP contiene documentos de modificaci�n. Revise si cambiaron las obligaciones, el plazo o el contratista. La extracci�n corresponde al documento seleccionado.')
     result = {'documents': rows, 'warnings': warnings, 'extraction': None, 'pdf': b'', 'document': None}
     if not rows:
-        warnings.append(f'No se encontraron documentos para este contrato en las fuentes consultadas. Puede cargar {source_label(year)} o transcribir sus obligaciones.')
+        warnings.append('La columna obligaciones_espec�ficas est� vac�a y no se encontraron documentos SECOP. Puedes cargar el soporte correspondiente o transcribir las obligaciones.')
         return result
     attempted = set()
     # El ranking solo prioriza documentos vinculados al ID contractual exacto.
@@ -64,9 +71,9 @@ def prepare(contract, year=None, documents=None):
         except SourceError as error:
             failures.append(str(error))
             continue
-    warnings.append(f'No se extrajeron obligaciones de {source_label(year)} para el año {year}. Cargue ese documento legible o transcriba sus obligaciones. No se usó otro tipo de documento automáticamente.')
+    warnings.append('La columna obligaciones_espec�ficas est� vac�a y no se extrajeron obligaciones de SECOP. Carga el soporte correspondiente o transcribe las obligaciones.')
     if failures:
-        warnings.append(f'Último resultado de lectura: {failures[-1]}')
+        warnings.append(f'�ltimo resultado de lectura: {failures[-1]}')
     return result
 
 
@@ -81,7 +88,7 @@ def audit(contract, catalog_sha, fields, obligations, original_items, source, so
         'id_contrato': contract.fields['id_contrato'], 'datos_originales': contract.fields,
         'datos_certificado': fields,
         'campos_editados': [k for k in fields if fields[k] != contract.fields.get(k, '')],
-        'regla_documental': {'año_contrato': year, 'origen_año': year_origin if detected_year == year else 'confirmado por el usuario',
+        'regla_documental': {'a�o_contrato': year, 'origen_a�o': year_origin if detected_year == year else 'confirmado por el usuario',
                             'documento_esperado': source_label(year) if year else None},
         'fuente_obligaciones': {'archivo': source, 'sha256': source_sha, 'url_secop': source_url,
                                'dataset': document.get('_dataset'), 'asociacion': document.get('_asociacion'),
@@ -89,8 +96,9 @@ def audit(contract, catalog_sha, fields, obligations, original_items, source, so
                                'miembro_zip': document.get('_miembro_zip'), 'zip_sha256': document.get('_zip_sha256')},
         'obligaciones_originales': original_items,
         'obligaciones_certificado': [{'texto': o, 'pagina': originals.get(o),
-                                      'origen': 'PDF' if o in originals else 'Edición manual'} for o in obligations],
+                                      'origen': ('Base maestra' if document.get('_fuente') == 'base_maestra'
+                                                 else 'PDF' if o in originals else 'Edici�n manual')} for o in obligations],
         'fecha_documento': str(issued_on), 'firmante': signer, 'cargo': role,
-        'estado': 'Borrador para revisión y firma',
+        'estado': 'Borrador para revisi�n y firma',
     }
 
