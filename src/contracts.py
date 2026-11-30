@@ -95,6 +95,11 @@ def parse_csv(data):
         raise SourceError('El CSV contiene encabezados duplicados.')
     if not any(h in headers for h in FIELDS['referencia']) or not any(h in headers for h in FIELDS['objeto']):
         raise SourceError('Faltan las columnas de referencia del contrato y/o descripción del proceso.')
+    role_column = next((h for h in headers
+                        if re.sub(r'[^A-Z0-9]', '', fold(h)) == 'ROLATENEA'), None)
+    if role_column is None:
+        role_column = next((h for h in headers
+                            if re.sub(r'[^A-Z0-9]', '', fold(h)).startswith('ROLATENEA')), None)
     contracts = []
     try:
         for row_number, values in enumerate(reader, 2):
@@ -107,6 +112,8 @@ def parse_csv(data):
             raw = dict(zip(headers, values))
             fields = {key: next((text(raw[c]) for c in cols if text(raw.get(c))), '')
                       for key, cols in FIELDS.items()}
+            if role_column is not None:
+                fields['rol_atenea'] = text(raw.get(role_column))
             if re.fullmatch(r'\d+(?:[.,]\d+)?', fields['plazo']):
                 fields['plazo'] += ' (unidad por confirmar)'
             if fields['referencia']:
