@@ -7,6 +7,10 @@ from collections import defaultdict
 
 from .certificate import build_certificate, limpiar_nombre_archivo
 from .contracts import contract_year, fold, reference_key, search, text
+
+
+def _is_contratante(contract):
+    return fold(contract.fields.get('rol_atenea', '')) == 'CONTRATANTE'
 from .network import SourceError
 from .obligations import from_text
 
@@ -34,7 +38,8 @@ def _deduplicate_exact(contracts):
 
 def contracts_for_year(catalog, year=2026):
     """Devuelve contratos del año, descartando referencias con filas contradictorias."""
-    annual = [c for c in catalog.contracts if contract_year(c)[0] == year]
+    annual = [c for c in catalog.contracts
+              if contract_year(c)[0] == year and _is_contratante(c)]
     unique, removed = _deduplicate_exact(annual)
     groups = defaultdict(list)
     for contract in unique:
@@ -63,15 +68,16 @@ def find_bulk_matches(catalog, identifier_type, input_text):
     matches, resolutions, unmatched = [], [], []
     for query in queries:
         if identifier_type == 'Número de contrato':
-            found = search(catalog, query, 'Número del contrato')
+            found = [c for c in search(catalog, query, 'Número del contrato') if _is_contratante(c)]
         elif identifier_type == 'Cédula':
             wanted = _digits(query)
             found = ([c for c in catalog.contracts
-                      if wanted and _digits(c.fields.get('documento', '')) == wanted])
+                      if wanted and _digits(c.fields.get('documento', '')) == wanted and _is_contratante(c)])
         elif identifier_type == 'Nombre':
             tokens = set(re.findall(r'\w+', fold(query)))
             found = ([c for c in catalog.contracts
-                      if tokens and tokens.issubset(set(re.findall(r'\w+', fold(c.fields.get('contratista', '')))))])
+                      if tokens and tokens.issubset(set(re.findall(r'\w+', fold(c.fields.get('contratista', '')))))
+                      and _is_contratante(c)])
         else:
             raise SourceError('Selecciona número de contrato, cédula o nombre.')
         resolutions.append({'criterio': query, 'coincidencias': len(found)})
