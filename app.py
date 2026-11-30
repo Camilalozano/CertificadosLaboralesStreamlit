@@ -113,6 +113,7 @@ def _contract_preview(contracts):
 def render_bulk(issued, signer, role, logo, upload_data, par_url):
     st.subheader('Descargas masivas de certificados')
     st.caption('Los certificados se generan desde la base maestra y se entregan en un ZIP.')
+    st.caption('En las consultas masivas solo se incluyen registros con rol_atenea = Contratante.')
     if not upload_data and not par_url:
         st.info('Configura ORACLE_PAR_URL en los secretos de Streamlit para cargar la base maestra.')
         return
