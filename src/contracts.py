@@ -23,6 +23,7 @@ FIELDS = {
     'estado': ['estado_contrato (contratos_electronicos)', 'estado_contrato'],
     'url': ['urlproceso (contratos_electronicos)', 'urlproceso'],
     'obligaciones': ['obligaciones_específicas', 'obligaciones_especificas'],
+    'rol_atenea': ['rol_atenea'],
 }
 
 
