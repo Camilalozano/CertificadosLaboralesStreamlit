@@ -7,12 +7,12 @@ from collections import defaultdict
 
 from .certificate import build_certificate, limpiar_nombre_archivo
 from .contracts import contract_year, fold, reference_key, search, text
+from .network import SourceError
+from .obligations import from_text
 
 
 def _is_contratante(contract):
     return fold(contract.fields.get('rol_atenea', '')) == 'CONTRATANTE'
-from .network import SourceError
-from .obligations import from_text
 
 MAX_BULK_ZIP_BYTES = 100 * 1024 * 1024
 
