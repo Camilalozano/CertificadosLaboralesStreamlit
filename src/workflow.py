@@ -96,7 +96,8 @@ def audit(contract, catalog_sha, fields, obligations, original_items, source, so
                                'miembro_zip': document.get('_miembro_zip'), 'zip_sha256': document.get('_zip_sha256')},
         'obligaciones_originales': original_items,
         'obligaciones_certificado': [{'texto': o, 'pagina': originals.get(o),
-                                      'origen': ('Base maestra' if document.get('_fuente') == 'base_maestra'\n                                                 else 'PDF' if o in originals else 'Edición manual')} for o in obligations],
+                                      'origen': ('Base maestra' if document.get('_fuente') == 'base_maestra'
+                                                 else 'PDF' if o in originals else 'Edición manual')} for o in obligations],
         'fecha_documento': str(issued_on), 'firmante': signer, 'cargo': role,
         'estado': 'Borrador para revisión y firma',
     }

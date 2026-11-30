@@ -245,7 +245,8 @@ def main():
             st.warning(warning)
         with st.expander('Ver evidencia y páginas de origen'):
             st.dataframe(extraction.obligations, hide_index=True)
-            if prepared['pdf']:\n                st.download_button('Descargar PDF consultado', prepared['pdf'], limpiar_nombre_archivo(source_name), 'application/pdf')
+            if prepared['pdf']:
+                st.download_button('Descargar PDF consultado', prepared['pdf'], limpiar_nombre_archivo(source_name), 'application/pdf')
             st.text_area('Texto de la sección', extraction.section, height=250, disabled=True, key='section_' + token)
     fields = dict(contract.fields)
     labels = [('referencia', 'Número del contrato'), ('contratista', 'Contratista'),
