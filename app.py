@@ -13,7 +13,7 @@ from src.network import SourceError, download_oracle, allowed_url, DOCUMENT_HOST
 from src.obligations import extract
 from src.certificate import build_certificate, build_combined_certificate, limpiar_nombre_archivo
 from src.workflow import prepare, fingerprint, audit, extract_document
-from src.bulk import contracts_for_year, find_bulk_matches, build_bulk_archive, has_obligations
+from src.bulk import contracts_for_year, contracts_for_year_without_modifications, find_bulk_matches, build_bulk_archive, has_obligations
 from src.obligations import from_text
 
 
@@ -86,7 +86,7 @@ def _generate_bulk(mode, contracts, issued, signer, role, pre_skipped=None):
             contracts, issued, signer, role, pre_skipped=pre_skipped,
             progress_callback=update_progress,
         )
-        suffix = '2026' if mode == '2026' else 'seleccionados'
+        suffix = {'2026': '2026', '2026_no_modifications': '2026_sin_modificaciones'}.get(mode, 'seleccionados')
         filename = f'Certificados_ATENEA_{suffix}_{issued:%Y%m%d}.zip'
         st.session_state['bulk_output'] = {
             'mode': mode, 'data': data, 'filename': filename,
@@ -183,41 +183,60 @@ def render_bulk(issued, signer, role, upload_data, par_url):
 
     option = st.radio(
         'Opción de descarga',
-        ['Todos los contratos de 2026', 'Por números, cédulas o nombres'],
+        ['Todos los contratos de 2026', 'Contratos 2026 sin modificaciones', 'Por números, cédulas o nombres'],
         horizontal=True,
         key='bulk_option',
     )
 
-    if option == 'Todos los contratos de 2026':
-        if st.button('Cargar contratos 2026', type='primary', key='bulk_load_2026'):
+    if option in ('Todos los contratos de 2026', 'Contratos 2026 sin modificaciones'):
+        no_modifications = option == 'Contratos 2026 sin modificaciones'
+        mode = '2026_no_modifications' if no_modifications else '2026'
+        candidates_key = f'bulk_candidates_{mode}'
+        conflicts_key = f'bulk_conflicts_{mode}'
+        removed_key = f'bulk_removed_{mode}'
+        loaded_at_key = f'bulk_loaded_{mode}_at'
+        loaded_source_key = f'bulk_loaded_{mode}_source'
+        load_button = 'Cargar contratos 2026 sin modificaciones' if no_modifications else 'Cargar contratos 2026'
+        title = 'Contratos 2026 sin modificaciones' if no_modifications else 'contratos de 2026'
+
+        if st.button(load_button, type='primary', key='bulk_load_' + mode):
             st.session_state.pop('bulk_output', None)
             try:
-                with st.spinner('Descargando la base maestra y filtrando contratos de 2026…'):
+                with st.spinner(f'Descargando la base maestra y filtrando {title}…'):
                     catalog = _load_bulk_catalog(upload_data, par_url)
-                    candidates, conflicts, removed = contracts_for_year(catalog, 2026)
-                st.session_state['bulk_candidates_2026'] = candidates
-                st.session_state['bulk_conflicts_2026'] = conflicts
-                st.session_state['bulk_removed_2026'] = removed
-                st.session_state['bulk_loaded_2026_at'] = datetime.now(ZoneInfo('America/Bogota'))
-                st.session_state['bulk_loaded_2026_source'] = 'CSV alternativo' if upload_data else 'Base maestra'
+                    if no_modifications:
+                        candidates, conflicts, removed = contracts_for_year_without_modifications(catalog, 2026)
+                    else:
+                        candidates, conflicts, removed = contracts_for_year(catalog, 2026)
+                st.session_state[candidates_key] = candidates
+                st.session_state[conflicts_key] = conflicts
+                st.session_state[removed_key] = removed
+                st.session_state[loaded_at_key] = datetime.now(ZoneInfo('America/Bogota'))
+                st.session_state[loaded_source_key] = 'CSV alternativo' if upload_data else 'Base maestra'
             except SourceError as error:
                 st.error(str(error))
                 return
 
-        candidates = st.session_state.get('bulk_candidates_2026')
+        candidates = st.session_state.get(candidates_key)
         if candidates is None:
             return
-        conflicts = st.session_state.get('bulk_conflicts_2026', [])
-        removed = st.session_state.get('bulk_removed_2026', 0)
-        loaded_at = st.session_state.get('bulk_loaded_2026_at')
-        source = st.session_state.get('bulk_loaded_2026_source', 'Base maestra')
+        conflicts = st.session_state.get(conflicts_key, [])
+        removed = st.session_state.get(removed_key, 0)
+        loaded_at = st.session_state.get(loaded_at_key)
+        source = st.session_state.get(loaded_source_key, 'Base maestra')
         st.caption(f'{source} consultada el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).')
         missing = sum(not has_obligations(c) for c in candidates)
-        st.metric('Contratos 2026 identificados sin duplicados idénticos', len(candidates))
+        st.metric('Contratos 2026 sin modificaciones identificados' if no_modifications else 'Contratos 2026 identificados sin duplicados idénticos', len(candidates))
         st.caption(f'{missing} sin obligaciones en la base; {len(conflicts)} filas con referencias contradictorias se omiten; {removed} duplicados idénticos consolidados.')
-        st.caption('Se incluyen los estados reportados en la base, sin filtrar por estado. Los certificados quedan como borradores para revisión y firma.')
+        if no_modifications:
+            st.caption('Filtro aplicado: año_inferido = 2026, modificado_inferido = No y rol_atenea = Contratante.')
+        else:
+            st.caption('Se incluyen los estados reportados en la base, sin filtrar por estado. Los certificados quedan como borradores para revisión y firma.')
         if not candidates and not conflicts:
-            st.warning('La base no devolvió contratos de 2026 con rol_atenea = Contratante.')
+            if no_modifications:
+                st.warning('La base no devolvió contratos con año_inferido = 2026, modificado_inferido = No y rol_atenea = Contratante.')
+            else:
+                st.warning('La base no devolvió contratos de 2026 con rol_atenea = Contratante.')
         if candidates:
             st.dataframe(_contract_preview(candidates[:20]), hide_index=True)
             if len(candidates) > 20:
@@ -227,14 +246,14 @@ def render_bulk(issued, signer, role, upload_data, par_url):
                 st.dataframe(_contract_preview(conflicts[:100]), hide_index=True)
                 if len(conflicts) > 100:
                     st.caption(f'Se muestran 100 de {len(conflicts)} filas contradictorias; ninguna se incluirá automáticamente.')
-        if st.button('Generar ZIP de certificados 2026', type='primary', key='bulk_generate_2026',
+        generate_label = 'Generar ZIP de certificados 2026 sin modificaciones' if no_modifications else 'Generar ZIP de certificados 2026'
+        if st.button(generate_label, type='primary', key='bulk_generate_' + mode,
                      disabled=not candidates and not conflicts):
             pre_skipped = [(c, 'Referencia repetida con datos contractuales distintos; requiere revisión.')
                            for c in conflicts]
-            _generate_bulk('2026', candidates, issued, signer, role, pre_skipped=pre_skipped)
-        _show_bulk_archive('2026')
+            _generate_bulk(mode, candidates, issued, signer, role, pre_skipped=pre_skipped)
+        _show_bulk_archive(mode)
         return
-
     identifier_type = st.radio(
         'Buscar cada línea por',
         ['Número de contrato', 'Cédula', 'Nombre'],
