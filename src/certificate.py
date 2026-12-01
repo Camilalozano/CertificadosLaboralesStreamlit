@@ -178,7 +178,7 @@ def build_combined_certificate(entries, issued_on: date, signer='', role=''):
     draft_run = logo_paragraph.add_run('BORRADOR PARA REVISIÓN Y FIRMA')
     draft_run.font.name = 'Arial'; draft_run.font.size = Pt(8)
 
-    agregar_parrafo(doc, 'LA SUBGERENCIA DE GESTIÓN ADMINISTRATIVA DE LA AGENCIA DISTRITAL PARA LA\\n'
+    agregar_parrafo(doc, 'LA SUBGERENCIA DE GESTIÓN ADMINISTRATIVA DE LA AGENCIA DISTRITAL PARA LA\n'
                      'EDUCACIÓN SUPERIOR, LA CIENCIA Y LA TECNOLOGÍA - ATENEA', True,
                      align=WD_ALIGN_PARAGRAPH.CENTER)
     agregar_parrafo(doc, 'CERTIFICA QUE:', True, align=WD_ALIGN_PARAGRAPH.CENTER)
@@ -217,7 +217,7 @@ def build_combined_certificate(entries, issued_on: date, signer='', role=''):
 
     agregar_parrafo(doc, f'Bogotá D. C., {issued_on.day} de {MONTHS[issued_on.month-1]} de {issued_on.year}.')
     agregar_parrafo(doc, 'Cordialmente,')
-    agregar_parrafo(doc, '\\n')
+    agregar_parrafo(doc, '\n')
     agregar_parrafo(doc, signer.upper(), True)
     agregar_parrafo(doc, role)
     agregar_parrafo(doc, 'Proyectó: ____________________    Revisó: ____________________', size=8)
@@ -226,7 +226,7 @@ def build_combined_certificate(entries, issued_on: date, signer='', role=''):
     for r in p.runs:
         r.font.color.rgb = RGBColor.from_string('555555')
     footer = section.footer.paragraphs[0]
-    footer.text = 'Cr 10 # 28-49. Torre A, piso 26.\\nBogotá D. C. Colombia\\n(601) 666 0006\\nwww.agenciaatenea.gov.co'
+    footer.text = 'Cr 10 # 28-49. Torre A, piso 26.\nBogotá D. C. Colombia\n(601) 666 0006\nwww.agenciaatenea.gov.co'
     for run in footer.runs:
         run.font.name = 'Arial'; run.font.size = Pt(8)
     output = io.BytesIO(); doc.save(output)
