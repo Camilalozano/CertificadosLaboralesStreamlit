@@ -25,6 +25,65 @@ def valor_documento_texto(value):
     return re.sub(r'^(\d+)\.0+$', r'\1', value)
 
 
+def _apocopar_uno(words):
+    words = words.strip()
+    if words.endswith('veintiuno'):
+        return words[:-len('veintiuno')] + 'veintiún'
+    if words.endswith('uno'):
+        return words[:-len('uno')] + 'un'
+    return words
+
+
+def _number_under_thousand(number):
+    units = ('cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
+             'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete',
+             'dieciocho', 'diecinueve')
+    twenties = ('veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco',
+                'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve')
+    tens = {3: 'treinta', 4: 'cuarenta', 5: 'cincuenta', 6: 'sesenta',
+            7: 'setenta', 8: 'ochenta', 9: 'noventa'}
+    hundreds = {2: 'doscientos', 3: 'trescientos', 4: 'cuatrocientos', 5: 'quinientos',
+                6: 'seiscientos', 7: 'setecientos', 8: 'ochocientos', 9: 'novecientos'}
+
+    if number < 20:
+        return units[number]
+    if number < 30:
+        return twenties[number - 20]
+    if number < 100:
+        decade, unit = divmod(number, 10)
+        return tens[decade] if unit == 0 else f'{tens[decade]} y {units[unit]}'
+    if number == 100:
+        return 'cien'
+    hundred, remainder = divmod(number, 100)
+    prefix = 'ciento' if hundred == 1 else hundreds[hundred]
+    return prefix if remainder == 0 else f'{prefix} {_number_under_thousand(remainder)}'
+
+
+def _number_words_es(number):
+    if number == 0:
+        return 'cero'
+    if number < 1000:
+        return _apocopar_uno(_number_under_thousand(number))
+
+    parts = []
+    remainder = number
+    for scale, singular, plural in ((1_000_000_000_000, 'billón', 'billones'),
+                                    (1_000_000, 'millón', 'millones')):
+        group, remainder = divmod(remainder, scale)
+        if group:
+            quantity = 'un' if group == 1 else _number_words_es(group)
+            parts.append(f'{quantity} {singular if group == 1 else plural}')
+
+    thousands, remainder = divmod(remainder, 1000)
+    if thousands == 1:
+        parts.append('mil')
+    elif thousands:
+        parts.append(f'{_number_words_es(thousands)} mil')
+    if remainder:
+        parts.append(_number_words_es(remainder))
+    return ' '.join(parts)
+
+
 def formatear_valor_pesos(value):
     raw = str(value or '').strip()
     if not raw:
@@ -44,12 +103,25 @@ def formatear_valor_pesos(value):
         amount = amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     except InvalidOperation:
         raise SourceError('El valor del contrato no es un número válido. Revíselo antes de generar.') from None
-    parts = f'{amount:,.2f}'.split('.')
-    result = parts[0].replace(',', '.')
-    if parts[1] != '00':
-        result += ',' + parts[1]
-    return '$' + result + ' M/CTE'
 
+    pesos = int(amount)
+    centavos = int((amount - Decimal(pesos)) * 100)
+    numeric = f'{pesos:,}'.replace(',', '.')
+    if centavos:
+        numeric += f',{centavos:02d}'
+
+    amount_words = _number_words_es(pesos).capitalize()
+    if pesos == 1:
+        currency_words = 'peso'
+    elif pesos >= 1_000_000 and pesos % 1_000_000 == 0:
+        currency_words = 'de pesos'
+    else:
+        currency_words = 'pesos'
+    if centavos:
+        amount_words = f'{amount_words} {currency_words} con {centavos:02d}/100'
+    else:
+        amount_words = f'{amount_words} {currency_words}'
+    return f'{amount_words} (${numeric}) M/CTE'
 
 def parse_date(value):
     value = str(value or '').split('((')[0].strip()
