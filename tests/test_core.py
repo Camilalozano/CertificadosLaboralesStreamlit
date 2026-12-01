@@ -81,7 +81,6 @@ class CertificateTests(unittest.TestCase):
         self.assertIn('1. Apoyar el análisis.', content)
         self.assertIn('CAMILO CARDOZO CRUZ', content)
         self.assertIn('BORRADOR', doc.sections[0].header.paragraphs[0].text)
-        self.assertNotIn('CAMILO CARDOZO CRUZ', content)
 
     def test_optional_signer_role_and_date_use_defaults(self):
         doc = Document(io.BytesIO(build_certificate(self.fields, ['Obligación de prueba.'], None, signer='', role='')))
