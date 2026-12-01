@@ -86,7 +86,10 @@ def _generate_bulk(mode, contracts, issued, signer, role, pre_skipped=None):
             contracts, issued, signer, role, pre_skipped=pre_skipped,
             progress_callback=update_progress,
         )
-        suffix = {'2026': '2026', '2026_no_modifications': '2026_sin_modificaciones'}.get(mode, 'seleccionados')
+        if mode.startswith('year_'):
+            suffix = mode[len('year_'):]
+        else:
+            suffix = {'2026': '2026', '2026_no_modifications': '2026_sin_modificaciones'}.get(mode, 'seleccionados')
         filename = f'Certificados_ATENEA_{suffix}_{issued:%Y%m%d}.zip'
         st.session_state['bulk_output'] = {
             'mode': mode, 'data': data, 'filename': filename,
@@ -183,21 +186,38 @@ def render_bulk(issued, signer, role, upload_data, par_url):
 
     option = st.radio(
         'Opción de descarga',
-        ['Todos los contratos de 2026', 'Contratos 2026 sin modificaciones', 'Por números, cédulas o nombres'],
+        ['Todos los contratos de 2026', 'Contratos 2026 sin modificaciones', 'Todos los contratos por año', 'Por números, cédulas o nombres'],
         horizontal=True,
         key='bulk_option',
     )
 
-    if option in ('Todos los contratos de 2026', 'Contratos 2026 sin modificaciones'):
+    if option in ('Todos los contratos de 2026', 'Contratos 2026 sin modificaciones', 'Todos los contratos por año'):
         no_modifications = option == 'Contratos 2026 sin modificaciones'
-        mode = '2026_no_modifications' if no_modifications else '2026'
+        selected_year_mode = option == 'Todos los contratos por año'
+        if selected_year_mode:
+            current_year = datetime.now(ZoneInfo('America/Bogota')).year
+            available_years = list(range(2003, current_year + 1))
+            selected_year = st.selectbox(
+                'Selecciona el año de los contratos',
+                available_years,
+                index=len(available_years) - 1,
+                key='bulk_selected_contract_year',
+            )
+            mode = f'year_{selected_year}'
+        else:
+            selected_year = 2026
+            mode = '2026_no_modifications' if no_modifications else '2026'
         candidates_key = f'bulk_candidates_{mode}'
         conflicts_key = f'bulk_conflicts_{mode}'
         removed_key = f'bulk_removed_{mode}'
         loaded_at_key = f'bulk_loaded_{mode}_at'
         loaded_source_key = f'bulk_loaded_{mode}_source'
-        load_button = 'Cargar contratos 2026 sin modificaciones' if no_modifications else 'Cargar contratos 2026'
-        title = 'Contratos 2026 sin modificaciones' if no_modifications else 'contratos de 2026'
+        if no_modifications:
+            load_button = 'Cargar contratos 2026 sin modificaciones'
+            title = 'Contratos 2026 sin modificaciones'
+        else:
+            load_button = f'Cargar contratos {selected_year}'
+            title = f'contratos de {selected_year}'
 
         if st.button(load_button, type='primary', key='bulk_load_' + mode):
             st.session_state.pop('bulk_output', None)
@@ -207,7 +227,7 @@ def render_bulk(issued, signer, role, upload_data, par_url):
                     if no_modifications:
                         candidates, conflicts, removed = contracts_for_year_without_modifications(catalog, 2026)
                     else:
-                        candidates, conflicts, removed = contracts_for_year(catalog, 2026)
+                        candidates, conflicts, removed = contracts_for_year(catalog, selected_year)
                 st.session_state[candidates_key] = candidates
                 st.session_state[conflicts_key] = conflicts
                 st.session_state[removed_key] = removed
@@ -226,7 +246,11 @@ def render_bulk(issued, signer, role, upload_data, par_url):
         source = st.session_state.get(loaded_source_key, 'Base maestra')
         st.caption(f'{source} consultada el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).')
         missing = sum(not has_obligations(c) for c in candidates)
-        st.metric('Contratos 2026 sin modificaciones identificados' if no_modifications else 'Contratos 2026 identificados sin duplicados idénticos', len(candidates))
+        if no_modifications:
+            metric_label = 'Contratos 2026 sin modificaciones identificados'
+        else:
+            metric_label = f'Contratos {selected_year} identificados sin duplicados idénticos'
+        st.metric(metric_label, len(candidates))
         st.caption(f'{missing} sin obligaciones en la base; {len(conflicts)} filas con referencias contradictorias se omiten; {removed} duplicados idénticos consolidados.')
         if no_modifications:
             st.caption('Filtro aplicado: año_inferido = 2026, modificado_inferido = No y rol_atenea = Contratante.')
@@ -236,7 +260,7 @@ def render_bulk(issued, signer, role, upload_data, par_url):
             if no_modifications:
                 st.warning('La base no devolvió contratos con año_inferido = 2026, modificado_inferido = No y rol_atenea = Contratante.')
             else:
-                st.warning('La base no devolvió contratos de 2026 con rol_atenea = Contratante.')
+                st.warning(f'La base no devolvió contratos de {selected_year} con rol_atenea = Contratante.')
         if candidates:
             st.dataframe(_contract_preview(candidates[:20]), hide_index=True)
             if len(candidates) > 20:
@@ -246,7 +270,10 @@ def render_bulk(issued, signer, role, upload_data, par_url):
                 st.dataframe(_contract_preview(conflicts[:100]), hide_index=True)
                 if len(conflicts) > 100:
                     st.caption(f'Se muestran 100 de {len(conflicts)} filas contradictorias; ninguna se incluirá automáticamente.')
-        generate_label = 'Generar ZIP de certificados 2026 sin modificaciones' if no_modifications else 'Generar ZIP de certificados 2026'
+        if no_modifications:
+            generate_label = 'Generar ZIP de certificados 2026 sin modificaciones'
+        else:
+            generate_label = f'Generar ZIP de certificados {selected_year}'
         if st.button(generate_label, type='primary', key='bulk_generate_' + mode,
                      disabled=not candidates and not conflicts):
             pre_skipped = [(c, 'Referencia repetida con datos contractuales distintos; requiere revisión.')
