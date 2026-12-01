@@ -79,7 +79,7 @@ class CertificateTests(unittest.TestCase):
         self.assertIn('001234', content)
         self.assertIn('$90.000.000', content)
         self.assertIn('1. Apoyar el análisis.', content)
-        self.assertIn('Firma del funcionario autorizado', content)
+        self.assertIn('CAMILO CARDOZO CRUZ', content)
         self.assertIn('BORRADOR', doc.sections[0].header.paragraphs[0].text)
         self.assertNotIn('CAMILO CARDOZO CRUZ', content)
 
