@@ -294,8 +294,21 @@ def main():
         return
 
     st.subheader('1. Buscar contrato')
-    mode = st.radio('Buscar por', ['Número del contrato', 'Objeto del contrato'], horizontal=True)
-    query = st.text_input('Número u objeto del contrato', placeholder='Ejemplo: ATENEA-003-2025 o palabras del objeto')
+    mode = st.radio(
+        'Buscar por',
+        ['Número del contrato', 'Cédula', 'Objeto del contrato'],
+        horizontal=True,
+    )
+    if mode == 'Número del contrato':
+        query_label = 'Número del contrato'
+        query_placeholder = 'Ejemplo: ATENEA-003-2025'
+    elif mode == 'Cédula':
+        query_label = 'Número de cédula'
+        query_placeholder = 'Ejemplo: 1.023.456.789'
+    else:
+        query_label = 'Objeto del contrato'
+        query_placeholder = 'Ingresa palabras del objeto contractual'
+    query = st.text_input(query_label, placeholder=query_placeholder)
     context = fingerprint([mode, query.strip(), hashlib.sha256(upload_data).hexdigest() if upload_data else par_url])
     if st.session_state.get('search_context') != context:
         reset_result()
