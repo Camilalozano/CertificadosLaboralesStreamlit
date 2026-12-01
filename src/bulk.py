@@ -1,4 +1,4 @@
-"""Generación masiva de borradores de certificados desde la base maestra."""
+"""Generaci�n masiva de borradores de certificados desde la base maestra."""
 import csv
 import io
 import re
@@ -26,7 +26,7 @@ MAX_BULK_ZIP_BYTES = 100 * 1024 * 1024
 
 
 def _deduplicate_exact(contracts):
-    """Elimina filas que producirían el mismo certificado, sin elegir entre datos distintos."""
+    """Elimina filas que producir�an el mismo certificado, sin elegir entre datos distintos."""
     seen = set()
     selected = []
     removed = 0
@@ -45,7 +45,7 @@ def _deduplicate_exact(contracts):
 
 
 def contracts_for_year(catalog, year=2026):
-    """Devuelve contratos elegibles del año y descarta referencias contradictorias."""
+    """Devuelve contratos elegibles del a�o y descarta referencias contradictorias."""
     _require_role_column(catalog)
     annual = [c for c in catalog.contracts
               if contract_year(c)[0] == year and _is_contratante(c)]
@@ -72,14 +72,14 @@ def _digits(value):
 
 
 def find_bulk_matches(catalog, identifier_type, input_text):
-    """Resuelve líneas de contratos, cédulas o nombres para rol Contratante."""
+    """Resuelve l�neas de contratos, c�dulas o nombres para rol Contratante."""
     _require_role_column(catalog)
     queries = list(dict.fromkeys(line.strip() for line in str(input_text or '').splitlines() if line.strip()))
     matches, resolutions, unmatched = [], [], []
     for query in queries:
-        if identifier_type == 'Número de contrato':
-            found = [c for c in search(catalog, query, 'Número del contrato') if _is_contratante(c)]
-        elif identifier_type == 'Cédula':
+        if identifier_type == 'N�mero de contrato':
+            found = [c for c in search(catalog, query, 'N�mero del contrato') if _is_contratante(c)]
+        elif identifier_type == 'C�dula':
             wanted = _digits(query)
             found = ([c for c in catalog.contracts
                       if wanted and _digits(c.fields.get('documento', '')) == wanted and _is_contratante(c)])
@@ -89,7 +89,7 @@ def find_bulk_matches(catalog, identifier_type, input_text):
                       if tokens and tokens.issubset(set(re.findall(r'\w+', fold(c.fields.get('contratista', '')))))
                       and _is_contratante(c)])
         else:
-            raise SourceError('Selecciona número de contrato, cédula o nombre.')
+            raise SourceError('Selecciona n�mero de contrato, c�dula o nombre.')
         resolutions.append({'criterio': query, 'coincidencias': len(found)})
         if found:
             matches.extend(found)
@@ -117,9 +117,9 @@ def _report_row(contract, status, detail=''):
     }
 
 
-def build_bulk_archive(contracts, issued_on, signer='', role='', logo=None,
+def build_bulk_archive(contracts, issued_on, signer='', role='',
                        pre_skipped=None, progress_callback=None):
-    """Genera los Word válidos y un resumen CSV dentro de un ZIP."""
+    """Genera los Word v�lidos y un resumen CSV dentro de un ZIP."""
     contracts = list(contracts)
     pre_skipped = list(pre_skipped or [])
     if not contracts and not pre_skipped:
@@ -133,7 +133,7 @@ def build_bulk_archive(contracts, issued_on, signer='', role='', logo=None,
             fields = contract.fields
             extraction = from_text(fields.get('obligaciones', ''))
             if extraction is None:
-                report.append(_report_row(contract, 'Omitido', 'La columna obligaciones_específicas está vacía.'))
+                report.append(_report_row(contract, 'Omitido', 'La columna obligaciones_espec�ficas est� vac�a.'))
             else:
                 try:
                     docx = build_certificate(
@@ -142,14 +142,13 @@ def build_bulk_archive(contracts, issued_on, signer='', role='', logo=None,
                         issued_on,
                         signer,
                         role,
-                        'Base maestra: obligaciones_específicas',
+                        'Base maestra: obligaciones_espec�ficas',
                         '',
-                        logo,
                     )
                 except SourceError as error:
                     report.append(_report_row(contract, 'Omitido', str(error)))
                 except Exception as error:
-                    report.append(_report_row(contract, 'Omitido', f'Error de generación: {type(error).__name__}'))
+                    report.append(_report_row(contract, 'Omitido', f'Error de generaci�n: {type(error).__name__}'))
                 else:
                     reference = limpiar_nombre_archivo(fields.get('referencia') or f'fila_{contract.row_number}')
                     filename = f'certificados/Certificado_{reference}_{index:04d}.docx'
@@ -157,7 +156,7 @@ def build_bulk_archive(contracts, issued_on, signer='', role='', logo=None,
                     generated += 1
                     report.append(_report_row(contract, 'Generado', filename))
                     if output.tell() > MAX_BULK_ZIP_BYTES:
-                        raise SourceError('El ZIP supera el límite de 100 MB. Reduce el grupo de contratos y genera varios ZIP.')
+                        raise SourceError('El ZIP supera el l�mite de 100 MB. Reduce el grupo de contratos y genera varios ZIP.')
 
             if progress_callback:
                 progress_callback(index, len(contracts))
@@ -170,5 +169,6 @@ def build_bulk_archive(contracts, issued_on, signer='', role='', logo=None,
         archive.writestr('resultado_generacion.csv', '\ufeff' + stream.getvalue())
 
     if output.tell() > MAX_BULK_ZIP_BYTES:
-        raise SourceError('El ZIP supera el límite de 100 MB. Reduce el grupo de contratos y genera varios ZIP.')
+        raise SourceError('El ZIP supera el l�mite de 100 MB. Reduce el grupo de contratos y genera varios ZIP.')
     return output.getvalue(), generated, len(report) - generated
+
