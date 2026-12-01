@@ -1,6 +1,6 @@
-"""Generaci�n Word adaptada de generador_masivo_certificadoslaborales.py.
+"""Generación Word adaptada de generador_masivo_certificadoslaborales.py.
 
-Conserva la estructura de ATENEA y corrige moneda, identificaci�n y salidas en memoria.
+Conserva la estructura de ATENEA y corrige moneda, identificación y salidas en memoria.
 """
 import base64
 import io
@@ -41,7 +41,7 @@ def formatear_valor_pesos(value):
             raise InvalidOperation
         amount = amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     except InvalidOperation:
-        raise SourceError('El valor del contrato no es un n�mero v�lido. Rev�selo antes de generar.') from None
+        raise SourceError('El valor del contrato no es un número válido. Revíselo antes de generar.') from None
     parts = f'{amount:,.2f}'.split('.')
     result = parts[0].replace(',', '.')
     if parts[1] != '00':
@@ -61,7 +61,7 @@ def parse_date(value):
                 return datetime.strptime(value, fmt).date()
             except ValueError:
                 pass
-    raise SourceError('Use fechas AAAA-MM-DD o DD/MM/AAAA, o deje el campo vac�o si no est� informado.')
+    raise SourceError('Use fechas AAAA-MM-DD o DD/MM/AAAA, o deje el campo vacío si no está informado.')
 
 
 def formatear_fecha_larga(value):
@@ -107,19 +107,19 @@ def _load_institutional_logo():
     try:
         return base64.b64decode(logo_path.read_text(encoding='ascii').strip(), validate=True)
     except (OSError, ValueError):
-        raise SourceError('No se encontr� el logo institucional en assets/logo_atenea.png.b64.') from None
+        raise SourceError('No se encontró el logo institucional en assets/logo_atenea.png.b64.') from None
 
 
 def build_certificate(fields, obligations, issued_on: date, signer='', role='', source_name='', source_url=''):
-    for key, label in [('referencia', 'n�mero del contrato'), ('contratista', 'nombre del contratista'),
-                       ('documento', 'identificaci�n'), ('objeto', 'objeto')]:
+    for key, label in [('referencia', 'número del contrato'), ('contratista', 'nombre del contratista'),
+                       ('documento', 'identificación'), ('objeto', 'objeto')]:
         if not str(fields.get(key, '')).strip():
             raise SourceError('Complete el campo ' + label + '.')
     if not obligations or not all(str(o).strip() for o in obligations):
-        raise SourceError('Incluya las obligaciones espec�ficas antes de generar el certificado.')
+        raise SourceError('Incluya las obligaciones específicas antes de generar el certificado.')
     first, last = parse_date(fields.get('inicio')), parse_date(fields.get('fin'))
     if first and last and last < first:
-        raise SourceError('La fecha de finalizaci�n es anterior a la de inicio.')
+        raise SourceError('La fecha de finalización es anterior a la de inicio.')
     money = formatear_valor_pesos(fields.get('valor'))
     doc = Document()
     normal = doc.styles['Normal']; normal.font.name = 'Arial'; normal.font.size = Pt(11)
@@ -137,25 +137,25 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
     except Exception:
         raise SourceError('No fue posible insertar el logo institucional del repositorio.') from None
     logo_paragraph.add_run().add_break()
-    draft_run = logo_paragraph.add_run('BORRADOR PARA REVISI�N Y FIRMA')
+    draft_run = logo_paragraph.add_run('BORRADOR PARA REVISIÓN Y FIRMA')
     draft_run.font.name = 'Arial'; draft_run.font.size = Pt(8)
-    agregar_parrafo(doc, 'LA SUBGERENCIA DE GESTI�N ADMINISTRATIVA DE LA AGENCIA DISTRITAL PARA LA\n'
-                     'EDUCACI�N SUPERIOR, LA CIENCIA Y LA TECNOLOG�A - ATENEA', True, align=WD_ALIGN_PARAGRAPH.CENTER)
+    agregar_parrafo(doc, 'LA SUBGERENCIA DE GESTIÓN ADMINISTRATIVA DE LA AGENCIA DISTRITAL PARA LA\n'
+                     'EDUCACIÓN SUPERIOR, LA CIENCIA Y LA TECNOLOGÍA - ATENEA', True, align=WD_ALIGN_PARAGRAPH.CENTER)
     agregar_parrafo(doc, 'CERTIFICA QUE:', True, align=WD_ALIGN_PARAGRAPH.CENTER)
-    tipo = str(fields.get('tipo_documento') or 'documento de identificaci�n').strip()
-    intro = (f'Revisados los registros de contrataci�n, se encontr� que {fields["contratista"].upper()}, '
-             f'con identificaci�n {tipo} No. {valor_documento_texto(fields["documento"])}, '
-             'suscribi� con la Agencia Distrital para la Educaci�n Superior, la Ciencia y la Tecnolog�a '
+    tipo = str(fields.get('tipo_documento') or 'documento de identificación').strip()
+    intro = (f'Revisados los registros de contratación, se encontró que {fields["contratista"].upper()}, '
+             f'con identificación {tipo} No. {valor_documento_texto(fields["documento"])}, '
+             'suscribió con la Agencia Distrital para la Educación Superior, la Ciencia y la Tecnología '
              '- ATENEA, en calidad de contratista, el siguiente contrato:')
     agregar_parrafo(doc, intro, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
     agregar_parrafo(doc, 'CONTRATO No. ' + fields['referencia'], True, align=WD_ALIGN_PARAGRAPH.CENTER)
     for label, value in [('Objeto', fields['objeto']), ('Valor total reportado', money),
                          ('Fecha de inicio reportada', formatear_fecha_larga(fields.get('inicio'))),
-                         ('Fecha de finalizaci�n reportada', formatear_fecha_larga(fields.get('fin'))),
+                         ('Fecha de finalización reportada', formatear_fecha_larga(fields.get('fin'))),
                          ('Plazo contractual reportado', fields.get('plazo')),
                          ('Estado reportado', fields.get('estado'))]:
         agregar_campo(doc, label, value)
-    agregar_parrafo(doc, 'Obligaciones espec�ficas del contratista:', True)
+    agregar_parrafo(doc, 'Obligaciones específicas del contratista:', True)
     for index, obligation in enumerate(obligations, 1):
         p = agregar_parrafo(doc, f'{index}. {obligation.strip()}', size=10.5, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
         p.paragraph_format.space_after = Pt(4)
@@ -163,22 +163,20 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
         agregar_parrafo(doc, 'Fuente de las obligaciones: ' + source_name, size=9)
     if source_url:
         hyperlink(agregar_parrafo(doc, size=9), 'Consultar documento de origen en SECOP II', source_url)
-    agregar_parrafo(doc, f'Bogot� D. C., {issued_on.day} de {MONTHS[issued_on.month-1]} de {issued_on.year}.')
+    agregar_parrafo(doc, f'Bogotá D. C., {issued_on.day} de {MONTHS[issued_on.month-1]} de {issued_on.year}.')
     agregar_parrafo(doc, 'Cordialmente,')
     agregar_parrafo(doc, '\n')
     agregar_parrafo(doc, signer.strip().upper() or 'Firma del funcionario autorizado', True)
-    agregar_parrafo(doc, role.strip() or 'Subgerencia de Gesti�n Administrativa')
-    agregar_parrafo(doc, 'Proyect�: ____________________    Revis�: ____________________', size=8)
-    p = agregar_parrafo(doc, 'Documento generado mediante consulta de la base contractual y extracci�n automatizada. '
-                       'Su contenido requiere revisi�n contra las fuentes oficiales y firma del funcionario competente.', size=9)
+    agregar_parrafo(doc, role.strip() or 'Subgerencia de Gestión Administrativa')
+    agregar_parrafo(doc, 'Proyectó: ____________________    Revisó: ____________________', size=8)
+    p = agregar_parrafo(doc, 'Documento generado mediante consulta de la base contractual y extracción automatizada. '
+                       'Su contenido requiere revisión contra las fuentes oficiales y firma del funcionario competente.', size=9)
     for r in p.runs:
         r.font.color.rgb = RGBColor.from_string('555555')
     hyperlink(agregar_parrafo(doc, size=9), 'Consultar proceso en SECOP II', fields.get('url', ''))
     footer = section.footer.paragraphs[0]
-    footer.text = 'Cr 10 # 28-49. Torre A, piso 26.\nBogot� D. C. Colombia\n(601) 666 0006\nwww.agenciaatenea.gov.co'
+    footer.text = 'Cr 10 # 28-49. Torre A, piso 26.\nBogotá D. C. Colombia\n(601) 666 0006\nwww.agenciaatenea.gov.co'
     for run in footer.runs:
         run.font.name = 'Arial'; run.font.size = Pt(8)
     output = io.BytesIO(); doc.save(output)
     return output.getvalue()
-
-
