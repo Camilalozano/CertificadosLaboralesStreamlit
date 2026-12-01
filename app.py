@@ -11,7 +11,7 @@ from src.documents import document_url, ranked_sources, source_label, expected_s
 from src.secop_archive import build_archive
 from src.network import SourceError, download_oracle, allowed_url, DOCUMENT_HOST, DOCUMENT_DATASETS
 from src.obligations import extract
-from src.certificate import build_certificate, limpiar_nombre_archivo
+from src.certificate import build_certificate, build_combined_certificate, limpiar_nombre_archivo
 from src.workflow import prepare, fingerprint, audit, extract_document
 from src.bulk import contracts_for_year, find_bulk_matches, build_bulk_archive, has_obligations
 from src.obligations import from_text
@@ -122,7 +122,7 @@ def render_combined_certificate(contracts, issued, signer, role, context):
     for index, contract in enumerate(contracts):
         fields = dict(contract.fields)
         extraction = from_text(fields.get('obligaciones', ''))
-        initial = '\\n'.join(item['texto'] for item in extraction.obligations) if extraction else ''
+        initial = '\n'.join(item['texto'] for item in extraction.obligations) if extraction else ''
         with st.expander(f"{fields.get('referencia', 'Contrato')} · {fields.get('objeto', '')[:90]}"):
             st.write(fields.get('objeto', 'Objeto no informado'))
             st.caption(f"Valor: {fields.get('valor', 'No informado')} · Inicio: {fields.get('inicio', 'No informado')} · Fin: {fields.get('fin', 'No informado')} · Plazo: {fields.get('plazo', 'No informado')}")
@@ -132,7 +132,7 @@ def render_combined_certificate(contracts, issued, signer, role, context):
                 height=180,
                 key=f'combined_obligations_{token}_{index}',
             )
-        obligations = [re.sub(r'^\\d+[.)]\\s+', '', line.strip())
+        obligations = [re.sub(r'^\d+[.)]\s+', '', line.strip())
                        for line in raw_obligations.splitlines() if line.strip()]
         if not obligations:
             missing.append(fields.get('referencia', f'fila {contract.row_number}'))
