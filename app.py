@@ -268,9 +268,19 @@ def main():
                 reset_result()
                 st.success('La próxima búsqueda descargará la base maestra nuevamente.')
         with st.expander('Datos de expedición'):
-            issued = st.date_input('Fecha del documento', value=datetime.now(ZoneInfo('America/Bogota')).date())
-            signer = st.text_input('Nombre del firmante (opcional)', value=setting('FIRMANTE'))
-            role = st.text_input('Cargo', value=setting('CARGO_FIRMANTE', 'Subgerencia de Gestión Administrativa'))
+            today = datetime.now(ZoneInfo('America/Bogota')).date()
+            issued = st.date_input('Fecha del documento (opcional)', value=today, key='issued_on')
+            issued = issued or today
+            signer = st.text_input(
+                'Nombre del firmante (opcional)',
+                value='CAMILO CARDOZO CRUZ',
+                key='certificate_signer',
+            )
+            role = st.text_input(
+                'Cargo (opcional)',
+                value='Subgerente de Gestión Administrativa',
+                key='certificate_role',
+            )
         st.caption('El Word queda como borrador para revisión y firma. No se agrega una firma digital.')
     upload_data = upload.getvalue() if upload else None
     generation_mode = st.radio(
