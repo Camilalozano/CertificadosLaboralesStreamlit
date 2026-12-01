@@ -410,10 +410,10 @@ def main():
         st.caption(f"{st.session_state['catalog_loaded_source']} consultado el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).")
     by_key = {c.key: c for c in matches}
     all_contracts_key = '__TODOS_LOS_CONTRATOS__'
-    selection_options = ([all_contracts_key] + list(by_key)) if mode == 'Cédula' and len(matches) > 1 else list(by_key)
+    selection_options = ([all_contracts_key] + list(by_key)) if mode == 'Cédula' else list(by_key)
     selection = st.selectbox('Selecciona el contrato', selection_options,
         index=0 if len(selection_options) == 1 else None,
-        format_func=lambda k: (f'Todos los contratos ({len(matches)})' if k == all_contracts_key else
+        format_func=lambda k: ('Todos los contratos' if k == all_contracts_key else
             f'{by_key[k].fields["referencia"]} · {by_key[k].fields["contratista"]} · {by_key[k].fields["id_contrato"]} · fila {by_key[k].row_number}'),
         placeholder='Seleccionar una coincidencia', key='contract_select_' + context)
     if selection is None:
