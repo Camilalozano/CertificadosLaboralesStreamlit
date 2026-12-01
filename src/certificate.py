@@ -266,10 +266,10 @@ def build_combined_certificate(entries, issued_on: date, signer='', role=''):
         agregar_parrafo(doc, 'CONTRATO No. ' + str(fields['referencia']), True,
                         align=WD_ALIGN_PARAGRAPH.CENTER)
         for label, value in [('Objeto', fields.get('objeto')),
-                             ('Valor total reportado', formatear_valor_pesos(fields.get('valor'))),
-                             ('Fecha de inicio reportada', formatear_fecha_larga(fields.get('inicio'))),
-                             ('Fecha de finalización reportada', formatear_fecha_larga(fields.get('fin'))),
-                             ('Plazo contractual reportado', fields.get('plazo'))]:
+                             ('Valor total', formatear_valor_pesos(fields.get('valor'))),
+                             ('Fecha de inicio', formatear_fecha_larga(fields.get('inicio'))),
+                             ('Fecha de finalización', formatear_fecha_larga(fields.get('fin'))),
+                             ('Plazo contractual', fields.get('plazo'))]:
             agregar_campo(doc, label, value)
 
         modification_applies, modification_text = _modification_details(fields)
@@ -348,10 +348,10 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
              '- ATENEA, en calidad de contratista, el siguiente contrato:')
     agregar_parrafo(doc, intro, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
     agregar_parrafo(doc, 'CONTRATO No. ' + fields['referencia'], True, align=WD_ALIGN_PARAGRAPH.CENTER)
-    for label, value in [('Objeto', fields['objeto']), ('Valor total reportado', money),
-                         ('Fecha de inicio reportada', formatear_fecha_larga(fields.get('inicio'))),
-                         ('Fecha de finalización reportada', formatear_fecha_larga(fields.get('fin'))),
-                         ('Plazo contractual reportado', fields.get('plazo'))]:
+    for label, value in [('Objeto', fields['objeto']), ('Valor total', money),
+                         ('Fecha de inicio', formatear_fecha_larga(fields.get('inicio'))),
+                         ('Fecha de finalización', formatear_fecha_larga(fields.get('fin'))),
+                         ('Plazo contractual', fields.get('plazo'))]:
         agregar_campo(doc, label, value)
     if modification_applies:
         paragraph = agregar_parrafo(doc)
