@@ -143,6 +143,39 @@ def formatear_fecha_larga(value):
     return f'{day.day} de {MONTHS[day.month-1]} de {day.year}' if day else 'No informada'
 
 
+def formatear_tiempo_ejecucion(value):
+    raw = _clean_optional(value)
+    if not raw:
+        return 'No informado'
+    # Conserva plazos que ya estén expresados en meses o años.
+    if re.search(r'\b(?:mes(?:es)?|año(?:s)?)\b', raw, flags=re.IGNORECASE):
+        return raw
+    match = re.search(r'(?<!\d)(\d+(?:[.,]\d+)?)', raw)
+    if not match:
+        return raw
+    if not re.fullmatch(r'\s*\d+(?:[.,]\d+)?\s*', raw) and not re.search(
+        r'd[ií]as?|unidad\s+por\s+confirmar', raw, flags=re.IGNORECASE
+    ):
+        return raw
+    try:
+        days = int(Decimal(match.group(1).replace(',', '.')))
+    except InvalidOperation:
+        return raw
+    if days < 0:
+        return raw
+
+    # En esta presentación, 365 días equivalen a 12 meses; los días
+    # restantes se agrupan en meses de 30 días.
+    years, remaining_days = divmod(days, 365)
+    months, remaining_days = divmod(remaining_days, 30)
+    months += years * 12
+    parts = []
+    if months:
+        parts.append(f'{months} mes' if months == 1 else f'{months} meses')
+    if remaining_days or not parts:
+        parts.append(f'{remaining_days} día' if remaining_days == 1 else f'{remaining_days} días')
+    return ' y '.join(parts)
+
 def limpiar_nombre_archivo(value):
     value = re.sub(r'[\\/*?:"<>|\x00-\x1f]', '_', str(value))
     return re.sub(r'\s+', '_', value).strip('._ ')[:130] or 'contrato'
@@ -269,7 +302,7 @@ def build_combined_certificate(entries, issued_on: date, signer='', role=''):
                              ('Valor total', formatear_valor_pesos(fields.get('valor'))),
                              ('Fecha de inicio', formatear_fecha_larga(fields.get('inicio'))),
                              ('Fecha de finalización', formatear_fecha_larga(fields.get('fin'))),
-                             ('Plazo contractual', fields.get('plazo'))]:
+                             ('Tiempo de ejecución', formatear_tiempo_ejecucion(fields.get('plazo')))]:
             agregar_campo(doc, label, value)
 
         modification_applies, modification_text = _modification_details(fields)
@@ -351,7 +384,7 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
     for label, value in [('Objeto', fields['objeto']), ('Valor total', money),
                          ('Fecha de inicio', formatear_fecha_larga(fields.get('inicio'))),
                          ('Fecha de finalización', formatear_fecha_larga(fields.get('fin'))),
-                         ('Plazo contractual', fields.get('plazo'))]:
+                         ('Tiempo de ejecución', formatear_tiempo_ejecucion(fields.get('plazo')))]:
         agregar_campo(doc, label, value)
     if modification_applies:
         paragraph = agregar_parrafo(doc)
