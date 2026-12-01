@@ -1,7 +1,8 @@
 import csv
 import io
 import unittest
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 from docx import Document
 from src.contracts import parse_csv, search, REFERENCE, OBJECT
@@ -81,6 +82,15 @@ class CertificateTests(unittest.TestCase):
         self.assertIn('Firma del funcionario autorizado', content)
         self.assertIn('BORRADOR', doc.sections[0].header.paragraphs[0].text)
         self.assertNotIn('CAMILO CARDOZO CRUZ', content)
+
+    def test_optional_signer_role_and_date_use_defaults(self):
+        doc = Document(io.BytesIO(build_certificate(self.fields, ['Obligación de prueba.'], None, signer='', role='')))
+        content = '\\n'.join(p.text for p in doc.paragraphs)
+        self.assertIn('CAMILO CARDOZO CRUZ', content)
+        self.assertIn('Subgerente de Gestión Administrativa', content)
+        expected_date = datetime.now(ZoneInfo('America/Bogota')).date()
+        expected_phrase = f'Bogotá D. C., {expected_date.day} de '
+        self.assertTrue(any(p.text.startswith(expected_phrase) for p in doc.paragraphs))
 
     def test_required_fields_and_date_order(self):
         with self.assertRaises(SourceError): build_certificate(self.fields, [], date.today())
