@@ -128,6 +128,14 @@ def parse_csv(data):
 def search(catalog, query, mode):
     if not text(query):
         return []
+    if mode == 'Cédula':
+        # La base guarda documento_proveedor sin formato; quitar del dato ingresado
+        # puntos, espacios, guiones y cualquier carácter que no sea un dígito.
+        q = re.sub(r'[^0-9]', '', text(query))
+        if not q:
+            return []
+        return [c for c in catalog.contracts
+                if re.sub(r'[^0-9]', '', text(c.fields.get('documento', ''))) == q]
     if mode == 'Número del contrato':
         q = reference_key(query)
         exact = [c for c in catalog.contracts if reference_key(c.fields['referencia']) == q
