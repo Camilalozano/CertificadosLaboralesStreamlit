@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from .network import SourceError, allowed_url, DOCUMENT_HOST
@@ -111,6 +111,27 @@ def _load_institutional_logo():
         raise SourceError('No se encontró el logo institucional en assets/logo_atenea.png.b64.') from None
 
 
+def _clean_optional(value):
+    value = str(value or '').strip()
+    return '' if value.casefold() in {'nan', 'none', 'null', 'nat', 'no definido', 'no informado'} else value
+
+
+def _modification_details(fields):
+    marker = unicodedata.normalize('NFKD', _clean_optional(fields.get('modificado_inferido')))
+    marker = ''.join(char for char in marker if not unicodedata.combining(char))
+    marker = re.sub(r'[^A-Z0-9]', '', marker.upper())
+    if marker != '1SI':
+        return False, ''
+
+    kind = _clean_optional(fields.get('tipo_modificacion')).rstrip(' .')
+    observations = _clean_optional(fields.get('observaciones_inferido'))
+    if kind and observations:
+        return True, f'{kind}. {observations}'
+    if kind:
+        return True, f'{kind}.'
+    return True, observations
+
+
 def build_certificate(fields, obligations, issued_on: date, signer='', role='', source_name='', source_url=''):
     for key, label in [('referencia', 'número del contrato'), ('contratista', 'nombre del contratista'),
                        ('documento', 'identificación'), ('objeto', 'objeto')]:
@@ -124,6 +145,7 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
     issued_on = issued_on or datetime.now(ZoneInfo('America/Bogota')).date()
     signer = str(signer or '').strip() or 'CAMILO CARDOZO CRUZ'
     role = str(role or '').strip() or 'Subgerente de Gestión Administrativa'
+    modification_applies, modification_text = _modification_details(fields)
     money = formatear_valor_pesos(fields.get('valor'))
     doc = Document()
     normal = doc.styles['Normal']; normal.font.name = 'Arial'; normal.font.size = Pt(11)
@@ -156,9 +178,16 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
     for label, value in [('Objeto', fields['objeto']), ('Valor total reportado', money),
                          ('Fecha de inicio reportada', formatear_fecha_larga(fields.get('inicio'))),
                          ('Fecha de finalización reportada', formatear_fecha_larga(fields.get('fin'))),
-                         ('Plazo contractual reportado', fields.get('plazo')),
-                         ('Estado reportado', fields.get('estado'))]:
+                         ('Plazo contractual reportado', fields.get('plazo'))]:
         agregar_campo(doc, label, value)
+    if modification_applies:
+        paragraph = agregar_parrafo(doc)
+        paragraph.add_run('Modificación: ').bold = True
+        if modification_text:
+            run = paragraph.add_run(modification_text)
+            run.font.color.rgb = RGBColor(255, 0, 0)
+            run.font.highlight_color = WD_COLOR_INDEX.YELLOW
+    agregar_campo(doc, 'Estado reportado', fields.get('estado'))
     agregar_parrafo(doc, 'Obligaciones específicas del contratista:', True)
     for index, obligation in enumerate(obligations, 1):
         p = agregar_parrafo(doc, f'{index}. {obligation.strip()}', size=10.5, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
