@@ -260,6 +260,30 @@ def _modification_details(fields):
     return True, observations
 
 
+def agregar_alerta_modificacion(paragraph, modification_text):
+    text = str(modification_text or '').strip()
+    if text:
+        if text[-1] not in '.!?':
+            text += '.'
+        detail = paragraph.add_run(text + ' ')
+        detail.font.color.rgb = RGBColor(255, 0, 0)
+        detail.font.highlight_color = WD_COLOR_INDEX.YELLOW
+
+    prefix = paragraph.add_run(
+        'ESTE CONTRATO TIENE UNA MODIFICACIÓN POR TANTO '
+    )
+    prefix.font.color.rgb = RGBColor(255, 0, 0)
+    prefix.font.highlight_color = WD_COLOR_INDEX.YELLOW
+
+    emphasis = paragraph.add_run('REQUIERE REVISIÓN MANUAL ESPECIAL')
+    emphasis.bold = True
+    emphasis.font.color.rgb = RGBColor(255, 0, 0)
+    emphasis.font.highlight_color = WD_COLOR_INDEX.YELLOW
+
+    ending = paragraph.add_run('.')
+    ending.font.color.rgb = RGBColor(255, 0, 0)
+    ending.font.highlight_color = WD_COLOR_INDEX.YELLOW
+
 def build_combined_certificate(entries, issued_on: date, signer='', role=''):
     """Genera un único certificado con los contratos de una misma persona."""
     entries = list(entries or [])
@@ -331,10 +355,7 @@ def build_combined_certificate(entries, issued_on: date, signer='', role=''):
         if modification_applies:
             paragraph = agregar_parrafo(doc)
             paragraph.add_run('Modificación: ').bold = True
-            if modification_text:
-                run = paragraph.add_run(modification_text)
-                run.font.color.rgb = RGBColor(255, 0, 0)
-                run.font.highlight_color = WD_COLOR_INDEX.YELLOW
+            agregar_alerta_modificacion(paragraph, modification_text)
         agregar_campo(doc, 'Estado reportado', fields.get('estado'))
         agregar_parrafo(doc, 'Obligaciones específicas del contratista:', True)
         for index, obligation in enumerate(entry['obligations'], 1):
@@ -411,10 +432,7 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
     if modification_applies:
         paragraph = agregar_parrafo(doc)
         paragraph.add_run('Modificación: ').bold = True
-        if modification_text:
-            run = paragraph.add_run(modification_text)
-            run.font.color.rgb = RGBColor(255, 0, 0)
-            run.font.highlight_color = WD_COLOR_INDEX.YELLOW
+        agregar_alerta_modificacion(paragraph, modification_text)
     agregar_campo(doc, 'Estado reportado', fields.get('estado'))
     agregar_parrafo(doc, 'Obligaciones específicas del contratista:', True)
     for index, obligation in enumerate(obligations, 1):
