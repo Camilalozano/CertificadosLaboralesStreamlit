@@ -40,7 +40,7 @@ def uploaded_catalog(data):
 
 
 def reset_result():
-    for key in ('results', 'catalog', 'catalog_loaded_at', 'catalog_loaded_source', 'selected_key', 'selected_rule', 'prepared', 'output', 'output_state', 'extraction_token', 'secop', 'secop_zip', 'show_inventory'):
+    for key in ('results', 'catalog', 'catalog_loaded_at', 'catalog_loaded_source', 'selected_key', 'selected_rule', 'prepared', 'output', 'output_state', 'combined_output', 'combined_output_signature', 'extraction_token', 'secop', 'secop_zip', 'show_inventory'):
         st.session_state.pop(key, None)
 
 
@@ -108,6 +108,69 @@ def _contract_preview(contracts):
         'Fila de la base': c.row_number,
         'Obligaciones': 'Disponibles' if has_obligations(c) else 'Vacías',
     } for c in contracts]
+
+
+def render_combined_certificate(contracts, issued, signer, role, context):
+    st.subheader('Certificado individual de todos los contratos')
+    st.caption('Se incluirán en un solo Word todos los contratos encontrados para la cédula. Revisa las obligaciones de cada uno antes de generar.')
+    st.dataframe(_contract_preview(contracts), hide_index=True)
+
+    catalog = st.session_state.get('catalog')
+    token = fingerprint([context, catalog.sha256 if catalog else '', [c.key for c in contracts]])
+    entries = []
+    missing = []
+    for index, contract in enumerate(contracts):
+        fields = dict(contract.fields)
+        extraction = from_text(fields.get('obligaciones', ''))
+        initial = '\\n'.join(item['texto'] for item in extraction.obligations) if extraction else ''
+        with st.expander(f"{fields.get('referencia', 'Contrato')} · {fields.get('objeto', '')[:90]}"):
+            st.write(fields.get('objeto', 'Objeto no informado'))
+            st.caption(f"Valor: {fields.get('valor', 'No informado')} · Inicio: {fields.get('inicio', 'No informado')} · Fin: {fields.get('fin', 'No informado')} · Plazo: {fields.get('plazo', 'No informado')}")
+            raw_obligations = st.text_area(
+                'Obligaciones específicas (una por línea)',
+                value=initial,
+                height=180,
+                key=f'combined_obligations_{token}_{index}',
+            )
+        obligations = [re.sub(r'^\\d+[.)]\\s+', '', line.strip())
+                       for line in raw_obligations.splitlines() if line.strip()]
+        if not obligations:
+            missing.append(fields.get('referencia', f'fila {contract.row_number}'))
+        entries.append({'fields': fields, 'obligations': obligations})
+
+    output_signature = fingerprint([
+        token,
+        [{'fields': entry['fields'], 'obligations': entry['obligations']} for entry in entries],
+        str(issued), signer, role,
+    ])
+    if st.session_state.get('combined_output_signature') != output_signature:
+        st.session_state.pop('combined_output', None)
+
+    if missing:
+        st.warning('Faltan obligaciones para: ' + ', '.join(missing) + '. Completa el campo de cada contrato para generar el certificado con todos los contratos.')
+    if st.button('Generar certificado consolidado Word', type='primary',
+                 key='generate_combined', disabled=bool(missing)):
+        try:
+            content = build_combined_certificate(entries, issued, signer, role)
+            document_number = re.sub(r'[^0-9]', '', text(contracts[0].fields.get('documento', '')))
+            st.session_state['combined_output'] = {
+                'docx': content,
+                'filename': 'Certificado_Todos_los_contratos_' + limpiar_nombre_archivo(document_number) + '.docx',
+            }
+            st.session_state['combined_output_signature'] = output_signature
+        except SourceError as error:
+            st.error(str(error))
+    output = st.session_state.get('combined_output')
+    if output and st.session_state.get('combined_output_signature') == output_signature:
+        st.success(f"Certificado consolidado preparado con {len(contracts)} contratos.")
+        st.download_button(
+            'Descargar certificado consolidado Word',
+            output['docx'],
+            output['filename'],
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            type='primary',
+            key='download_combined_certificate',
+        )
 
 
 def render_bulk(issued, signer, role, upload_data, par_url):
@@ -346,11 +409,22 @@ def main():
     if loaded_at:
         st.caption(f"{st.session_state['catalog_loaded_source']} consultado el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).")
     by_key = {c.key: c for c in matches}
-    selection = st.selectbox('Selecciona el contrato', list(by_key), index=0 if len(matches) == 1 else None,
-        format_func=lambda k: f'{by_key[k].fields["referencia"]} · {by_key[k].fields["contratista"]} · {by_key[k].fields["id_contrato"]} · fila {by_key[k].row_number}',
+    all_contracts_key = '__TODOS_LOS_CONTRATOS__'
+    selection_options = ([all_contracts_key] + list(by_key)) if mode == 'Cédula' and len(matches) > 1 else list(by_key)
+    selection = st.selectbox('Selecciona el contrato', selection_options,
+        index=0 if len(selection_options) == 1 else None,
+        format_func=lambda k: (f'Todos los contratos ({len(matches)})' if k == all_contracts_key else
+            f'{by_key[k].fields["referencia"]} · {by_key[k].fields["contratista"]} · {by_key[k].fields["id_contrato"]} · fila {by_key[k].row_number}'),
         placeholder='Seleccionar una coincidencia', key='contract_select_' + context)
     if selection is None:
         return
+    if selection == all_contracts_key:
+        st.session_state['selected_key'] = selection
+        render_combined_certificate(matches, issued, signer, role, context)
+        return
+    if st.session_state.get('selected_key') != selection:
+        st.session_state.pop('combined_output', None)
+        st.session_state.pop('combined_output_signature', None)
     contract = by_key[selection]
     if st.session_state.get('selected_key') != selection:
         for key in ('prepared', 'output', 'output_state', 'extraction_token', 'secop', 'secop_zip', 'show_inventory'):
