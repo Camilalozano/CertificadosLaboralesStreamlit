@@ -133,6 +133,106 @@ def _modification_details(fields):
     return True, observations
 
 
+def build_combined_certificate(entries, issued_on: date, signer='', role=''):
+    """Genera un único certificado con los contratos de una misma persona."""
+    entries = list(entries or [])
+    if not entries:
+        raise SourceError('No hay contratos para incluir en el certificado.')
+
+    first_fields = entries[0]['fields']
+    person = str(first_fields.get('contratista', '')).strip()
+    document = valor_documento_texto(first_fields.get('documento', ''))
+    if not person or not document:
+        raise SourceError('La base no contiene el nombre o la identificación del contratista.')
+
+    document_key = re.sub(r'[^0-9]', '', document)
+    for entry in entries:
+        fields = entry['fields']
+        if not all(str(fields.get(key, '')).strip() for key in ('referencia', 'contratista', 'documento', 'objeto')):
+            raise SourceError('Uno de los contratos no tiene referencia, contratista, identificación u objeto completo.')
+        if re.sub(r'[^0-9]', '', valor_documento_texto(fields.get('documento', ''))) != document_key:
+            raise SourceError('Los contratos seleccionados no corresponden a la misma identificación.')
+        if not entry.get('obligations'):
+            raise SourceError(f"El contrato {fields.get('referencia', '')} no tiene obligaciones. Completa las obligaciones antes de generar.")
+
+    issued_on = issued_on or datetime.now(ZoneInfo('America/Bogota')).date()
+    signer = str(signer or '').strip() or 'CAMILO CARDOZO CRUZ'
+    role = str(role or '').strip() or 'Subgerente de Gestión Administrativa'
+
+    doc = Document()
+    normal = doc.styles['Normal']; normal.font.name = 'Arial'; normal.font.size = Pt(11)
+    section = doc.sections[0]
+    section.top_margin = Inches(1.35)
+    section.bottom_margin = Inches(0.7)
+    section.left_margin = section.right_margin = Inches(0.8)
+    section.page_width = Inches(8.5); section.page_height = Inches(11)
+    section.header_distance = Inches(0.22)
+    header = section.header
+    logo_paragraph = header.paragraphs[0]
+    logo_paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    try:
+        logo_paragraph.add_run().add_picture(io.BytesIO(_load_institutional_logo()), width=Inches(2.45))
+    except Exception:
+        raise SourceError('No fue posible insertar el logo institucional del repositorio.') from None
+    logo_paragraph.add_run().add_break()
+    draft_run = logo_paragraph.add_run('BORRADOR PARA REVISIÓN Y FIRMA')
+    draft_run.font.name = 'Arial'; draft_run.font.size = Pt(8)
+
+    agregar_parrafo(doc, 'LA SUBGERENCIA DE GESTIÓN ADMINISTRATIVA DE LA AGENCIA DISTRITAL PARA LA\\n'
+                     'EDUCACIÓN SUPERIOR, LA CIENCIA Y LA TECNOLOGÍA - ATENEA', True,
+                     align=WD_ALIGN_PARAGRAPH.CENTER)
+    agregar_parrafo(doc, 'CERTIFICA QUE:', True, align=WD_ALIGN_PARAGRAPH.CENTER)
+    tipo = str(first_fields.get('tipo_documento') or 'documento de identificación').strip()
+    intro = (f'Revisados los registros de contratación, se encontró que {person.upper()}, '
+             f'con identificación {tipo} No. {document}, suscribió con la Agencia Distrital para la '
+             'Educación Superior, la Ciencia y la Tecnología - ATENEA, en calidad de contratista, '
+             'los siguientes contratos:')
+    agregar_parrafo(doc, intro, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+
+    for entry in entries:
+        fields = entry['fields']
+        agregar_parrafo(doc, 'CONTRATO No. ' + str(fields['referencia']), True,
+                        align=WD_ALIGN_PARAGRAPH.CENTER)
+        for label, value in [('Objeto', fields.get('objeto')),
+                             ('Valor total reportado', formatear_valor_pesos(fields.get('valor'))),
+                             ('Fecha de inicio reportada', formatear_fecha_larga(fields.get('inicio'))),
+                             ('Fecha de finalización reportada', formatear_fecha_larga(fields.get('fin'))),
+                             ('Plazo contractual reportado', fields.get('plazo'))]:
+            agregar_campo(doc, label, value)
+
+        modification_applies, modification_text = _modification_details(fields)
+        if modification_applies:
+            paragraph = agregar_parrafo(doc)
+            paragraph.add_run('Modificación: ').bold = True
+            if modification_text:
+                run = paragraph.add_run(modification_text)
+                run.font.color.rgb = RGBColor(255, 0, 0)
+                run.font.highlight_color = WD_COLOR_INDEX.YELLOW
+        agregar_campo(doc, 'Estado reportado', fields.get('estado'))
+        agregar_parrafo(doc, 'Obligaciones específicas del contratista:', True)
+        for index, obligation in enumerate(entry['obligations'], 1):
+            p = agregar_parrafo(doc, f'{index}. {str(obligation).strip()}', size=10.5,
+                                align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+            p.paragraph_format.space_after = Pt(4)
+
+    agregar_parrafo(doc, f'Bogotá D. C., {issued_on.day} de {MONTHS[issued_on.month-1]} de {issued_on.year}.')
+    agregar_parrafo(doc, 'Cordialmente,')
+    agregar_parrafo(doc, '\\n')
+    agregar_parrafo(doc, signer.upper(), True)
+    agregar_parrafo(doc, role)
+    agregar_parrafo(doc, 'Proyectó: ____________________    Revisó: ____________________', size=8)
+    p = agregar_parrafo(doc, 'Documento generado mediante consulta de la base contractual y extracción automatizada. '
+                       'Su contenido requiere revisión contra las fuentes oficiales y firma del funcionario competente.', size=9)
+    for r in p.runs:
+        r.font.color.rgb = RGBColor.from_string('555555')
+    footer = section.footer.paragraphs[0]
+    footer.text = 'Cr 10 # 28-49. Torre A, piso 26.\\nBogotá D. C. Colombia\\n(601) 666 0006\\nwww.agenciaatenea.gov.co'
+    for run in footer.runs:
+        run.font.name = 'Arial'; run.font.size = Pt(8)
+    output = io.BytesIO(); doc.save(output)
+    return output.getvalue()
+
+
 def build_certificate(fields, obligations, issued_on: date, signer='', role='', source_name='', source_url=''):
     for key, label in [('referencia', 'número del contrato'), ('contratista', 'nombre del contratista'),
                        ('documento', 'identificación'), ('objeto', 'objeto')]:
