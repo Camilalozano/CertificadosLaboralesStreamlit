@@ -24,6 +24,9 @@ FIELDS = {
     'url': ['urlproceso (contratos_electronicos)', 'urlproceso'],
     'obligaciones': ['obligaciones_específicas', 'obligaciones_especificas'],
     'rol_atenea': ['rol_atenea'],
+    'modificado_inferido': ['modificado_inferido'],
+    'tipo_modificacion': ['tipo_modificacion'],
+    'observaciones_inferido': ['observaciones_inferido'],
 }
 
 
