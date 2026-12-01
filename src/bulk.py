@@ -44,11 +44,7 @@ def _deduplicate_exact(contracts):
     return selected, removed
 
 
-def contracts_for_year(catalog, year=2026):
-    """Devuelve contratos elegibles del año y descarta referencias contradictorias."""
-    _require_role_column(catalog)
-    annual = [c for c in catalog.contracts
-              if contract_year(c)[0] == year and _is_contratante(c)]
+def _classify_annual_contracts(annual):
     unique, removed = _deduplicate_exact(annual)
     groups = defaultdict(list)
     for contract in unique:
@@ -66,6 +62,33 @@ def contracts_for_year(catalog, year=2026):
     return candidates, conflicts, removed
 
 
+def contracts_for_year(catalog, year=2026):
+    """Devuelve contratos elegibles por año de referencia y rol Contratante."""
+    _require_role_column(catalog)
+    annual = [c for c in catalog.contracts
+              if contract_year(c)[0] == year and _is_contratante(c)]
+    return _classify_annual_contracts(annual)
+
+
+def _inferred_year_is(contract, year):
+    value = text(contract.raw.get('año_inferido'))
+    match = re.fullmatch(r'(20\d{2})(?:\.0+)?', value)
+    return bool(match and int(match.group(1)) == year)
+
+
+def _is_unmodified(contract):
+    value = re.sub(r'[^A-Z0-9]+', ' ', fold(contract.raw.get('modificado_inferido'))).strip()
+    return value in {'NO', '2 NO'}
+
+
+def contracts_for_year_without_modifications(catalog, year=2026):
+    """Filtra por año_inferido, modificado_inferido=No y rol Contratante."""
+    _require_role_column(catalog)
+    annual = [c for c in catalog.contracts
+              if _inferred_year_is(c, year)
+              and _is_unmodified(c)
+              and _is_contratante(c)]
+    return _classify_annual_contracts(annual)
 def _digits(value):
     value = re.sub(r'\.0+$', '', text(value))
     return ''.join(char for char in value if char.isdigit())
