@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from zoneinfo import ZoneInfo
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -120,6 +121,9 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
     first, last = parse_date(fields.get('inicio')), parse_date(fields.get('fin'))
     if first and last and last < first:
         raise SourceError('La fecha de finalización es anterior a la de inicio.')
+    issued_on = issued_on or datetime.now(ZoneInfo('America/Bogota')).date()
+    signer = str(signer or '').strip() or 'CAMILO CARDOZO CRUZ'
+    role = str(role or '').strip() or 'Subgerente de Gestión Administrativa'
     money = formatear_valor_pesos(fields.get('valor'))
     doc = Document()
     normal = doc.styles['Normal']; normal.font.name = 'Arial'; normal.font.size = Pt(11)
@@ -166,8 +170,8 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
     agregar_parrafo(doc, f'Bogotá D. C., {issued_on.day} de {MONTHS[issued_on.month-1]} de {issued_on.year}.')
     agregar_parrafo(doc, 'Cordialmente,')
     agregar_parrafo(doc, '\n')
-    agregar_parrafo(doc, signer.strip().upper() or 'Firma del funcionario autorizado', True)
-    agregar_parrafo(doc, role.strip() or 'Subgerencia de Gestión Administrativa')
+    agregar_parrafo(doc, signer.upper(), True)
+    agregar_parrafo(doc, role)
     agregar_parrafo(doc, 'Proyectó: ____________________    Revisó: ____________________', size=8)
     p = agregar_parrafo(doc, 'Documento generado mediante consulta de la base contractual y extracción automatizada. '
                        'Su contenido requiere revisión contra las fuentes oficiales y firma del funcionario competente.', size=9)
