@@ -1,4 +1,4 @@
-"""Interfaz Streamlit de búsqueda, revisión y descarga de certificados ATENEA."""
+"""Interfaz Streamlit de b�squeda, revisi�n y descarga de certificados ATENEA."""
 import hashlib
 import json
 import os
@@ -47,7 +47,7 @@ def reset_result():
 def apply_extraction(prepared, pdf, name, year, url='', document=None):
     kind = document_kind(name)
     if kind and kind != expected_source(year):
-        raise SourceError(f'Para el año {year}, cargue {source_label(year)}.')
+        raise SourceError(f'Para el a�o {year}, cargue {source_label(year)}.')
     extraction = extract(pdf)
     return {**prepared, 'extraction': extraction, 'pdf': pdf,
             'document': document or {'nombre_archivo': name, 'url_descarga_documento': url}}
@@ -74,8 +74,8 @@ def _show_bulk_archive(mode):
     )
 
 
-def _generate_bulk(mode, contracts, issued, signer, role, logo, pre_skipped=None):
-    progress = st.progress(0, text='Preparando los certificados…')
+def _generate_bulk(mode, contracts, issued, signer, role, pre_skipped=None):
+    progress = st.progress(0, text='Preparando los certificados.')
 
     def update_progress(completed, total):
         fraction = completed / total if total else 1.0
@@ -83,7 +83,7 @@ def _generate_bulk(mode, contracts, issued, signer, role, logo, pre_skipped=None
 
     try:
         data, generated, skipped = build_bulk_archive(
-            contracts, issued, signer, role, logo, pre_skipped=pre_skipped,
+            contracts, issued, signer, role, pre_skipped=pre_skipped,
             progress_callback=update_progress,
         )
         suffix = '2026' if mode == '2026' else 'seleccionados'
@@ -93,7 +93,7 @@ def _generate_bulk(mode, contracts, issued, signer, role, logo, pre_skipped=None
             'generated': generated, 'skipped': skipped,
         }
         if generated == 0:
-            st.warning('No se generaron certificados; el ZIP contiene el resultado de revisión.')
+            st.warning('No se generaron certificados; el ZIP contiene el resultado de revisi�n.')
     except SourceError as error:
         st.error(str(error))
 
@@ -102,15 +102,15 @@ def _contract_preview(contracts):
     return [{
         'Contrato': c.fields.get('referencia', ''),
         'Contratista': c.fields.get('contratista', ''),
-        'Identificación': c.fields.get('documento', ''),
-        'Año': contract_year(c)[0] or '',
+        'Identificaci�n': c.fields.get('documento', ''),
+        'A�o': contract_year(c)[0] or '',
         'Estado reportado': c.fields.get('estado', ''),
         'Fila de la base': c.row_number,
-        'Obligaciones': 'Disponibles' if has_obligations(c) else 'Vacías',
+        'Obligaciones': 'Disponibles' if has_obligations(c) else 'Vac�as',
     } for c in contracts]
 
 
-def render_bulk(issued, signer, role, logo, upload_data, par_url):
+def render_bulk(issued, signer, role, upload_data, par_url):
     st.subheader('Descargas masivas de certificados')
     st.caption('Los certificados se generan desde la base maestra y se entregan en un ZIP.')
     st.caption('En las consultas masivas solo se incluyen registros con rol_atenea = Contratante.')
@@ -119,8 +119,8 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
         return
 
     option = st.radio(
-        'Opción de descarga',
-        ['Todos los contratos de 2026', 'Por números, cédulas o nombres'],
+        'Opci�n de descarga',
+        ['Todos los contratos de 2026', 'Por n�meros, c�dulas o nombres'],
         horizontal=True,
         key='bulk_option',
     )
@@ -129,7 +129,7 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
         if st.button('Cargar contratos 2026', type='primary', key='bulk_load_2026'):
             st.session_state.pop('bulk_output', None)
             try:
-                with st.spinner('Descargando la base maestra y filtrando contratos de 2026…'):
+                with st.spinner('Descargando la base maestra y filtrando contratos de 2026.'):
                     catalog = _load_bulk_catalog(upload_data, par_url)
                     candidates, conflicts, removed = contracts_for_year(catalog, 2026)
                 st.session_state['bulk_candidates_2026'] = candidates
@@ -148,13 +148,13 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
         removed = st.session_state.get('bulk_removed_2026', 0)
         loaded_at = st.session_state.get('bulk_loaded_2026_at')
         source = st.session_state.get('bulk_loaded_2026_source', 'Base maestra')
-        st.caption(f'{source} consultada el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).')
+        st.caption(f'{source} consultada el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogot�).')
         missing = sum(not has_obligations(c) for c in candidates)
-        st.metric('Contratos 2026 identificados sin duplicados idénticos', len(candidates))
-        st.caption(f'{missing} sin obligaciones en la base; {len(conflicts)} filas con referencias contradictorias se omiten; {removed} duplicados idénticos consolidados.')
-        st.caption('Se incluyen los estados reportados en la base, sin filtrar por estado. Los certificados quedan como borradores para revisión y firma.')
+        st.metric('Contratos 2026 identificados sin duplicados id�nticos', len(candidates))
+        st.caption(f'{missing} sin obligaciones en la base; {len(conflicts)} filas con referencias contradictorias se omiten; {removed} duplicados id�nticos consolidados.')
+        st.caption('Se incluyen los estados reportados en la base, sin filtrar por estado. Los certificados quedan como borradores para revisi�n y firma.')
         if not candidates and not conflicts:
-            st.warning('La base no devolvió contratos de 2026 con rol_atenea = Contratante.')
+            st.warning('La base no devolvi� contratos de 2026 con rol_atenea = Contratante.')
         if candidates:
             st.dataframe(_contract_preview(candidates[:20]), hide_index=True)
             if len(candidates) > 20:
@@ -163,24 +163,23 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
             with st.expander('Revisar referencias con datos contradictorios'):
                 st.dataframe(_contract_preview(conflicts[:100]), hide_index=True)
                 if len(conflicts) > 100:
-                    st.caption(f'Se muestran 100 de {len(conflicts)} filas contradictorias; ninguna se incluirá automáticamente.')
+                    st.caption(f'Se muestran 100 de {len(conflicts)} filas contradictorias; ninguna se incluir� autom�ticamente.')
         if st.button('Generar ZIP de certificados 2026', type='primary', key='bulk_generate_2026',
                      disabled=not candidates and not conflicts):
-            pre_skipped = [(c, 'Referencia repetida con datos contractuales distintos; requiere revisión.')
+            pre_skipped = [(c, 'Referencia repetida con datos contractuales distintos; requiere revisi�n.')
                            for c in conflicts]
-            _generate_bulk('2026', candidates, issued, signer, role, logo.getvalue() if logo else None,
-                           pre_skipped=pre_skipped)
+            _generate_bulk('2026', candidates, issued, signer, role, pre_skipped=pre_skipped)
         _show_bulk_archive('2026')
         return
 
     identifier_type = st.radio(
-        'Buscar cada línea por',
-        ['Número de contrato', 'Cédula', 'Nombre'],
+        'Buscar cada l�nea por',
+        ['N�mero de contrato', 'C�dula', 'Nombre'],
         horizontal=True,
         key='bulk_identifier_type',
     )
     input_text = st.text_area(
-        'Contratos, cédulas o nombres (uno por línea)',
+        'Contratos, c�dulas o nombres (uno por l�nea)',
         height=140,
         placeholder='ATENEA-123-2026\n1234567890\nNombre Apellido',
         key='bulk_query_text',
@@ -193,7 +192,7 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
     if st.button('Buscar coincidencias', type='primary', key='bulk_search'):
         st.session_state.pop('bulk_output', None)
         try:
-            with st.spinner('Descargando la base maestra y resolviendo los criterios…'):
+            with st.spinner('Descargando la base maestra y resolviendo los criterios.'):
                 catalog = _load_bulk_catalog(upload_data, par_url)
                 matches, resolutions, unmatched, removed = find_bulk_matches(catalog, identifier_type, input_text)
             st.session_state['bulk_matches'] = matches
@@ -214,7 +213,7 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
     loaded_at = st.session_state.get('bulk_loaded_at')
     source = st.session_state.get('bulk_loaded_source', 'Base maestra')
     if loaded_at:
-        st.caption(f'{source} consultada el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).')
+        st.caption(f'{source} consultada el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogot�).')
     resolutions = st.session_state.get('bulk_resolutions', [])
     if resolutions:
         st.dataframe(resolutions, hide_index=True)
@@ -223,7 +222,7 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
         st.warning('Sin coincidencias: ' + ', '.join(unmatched))
     removed = st.session_state.get('bulk_removed', 0)
     if removed:
-        st.caption(f'{removed} filas idénticas se consolidaron para evitar certificados duplicados.')
+        st.caption(f'{removed} filas id�nticas se consolidaron para evitar certificados duplicados.')
     if not matches:
         st.info('No se encontraron contratos con rol_atenea = Contratante para los criterios ingresados.')
         return
@@ -234,9 +233,9 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
     st.caption(f'{len(matches)} contrato(s) encontrados. Revisa la lista y desmarca los que no quieras incluir.')
     st.dataframe(_contract_preview(matches[:20]), hide_index=True)
     if len(matches) > 20:
-        st.caption('La tabla muestra los primeros 20; puedes revisar el conjunto completo en la selección.')
+        st.caption('La tabla muestra los primeros 20; puedes revisar el conjunto completo en la selecci�n.')
     option_labels = {
-        c.key: f"{c.fields.get('referencia', '')} · {c.fields.get('contratista', '')} · ID {c.fields.get('id_contrato', '')} · fila {c.row_number}"
+        c.key: f"{c.fields.get('referencia', '')} � {c.fields.get('contratista', '')} � ID {c.fields.get('id_contrato', '')} � fila {c.row_number}"
         for c in matches
     }
     selection_key = 'bulk_selected_' + query_signature
@@ -250,44 +249,43 @@ def render_bulk(issued, signer, role, logo, upload_data, par_url):
     selected = [c for c in matches if c.key in set(selected_keys)]
     if st.button('Generar ZIP de certificados seleccionados', type='primary', key='bulk_generate_selected',
                  disabled=not selected):
-        _generate_bulk('selected', selected, issued, signer, role, logo.getvalue() if logo else None)
+        _generate_bulk('selected', selected, issued, signer, role)
     _show_bulk_archive('selected')
 
 
 def main():
-    st.set_page_config(page_title='Certificaciones contractuales · ATENEA', page_icon='📄', layout='wide')
+    st.set_page_config(page_title='Certificaciones contractuales � ATENEA', page_icon='??', layout='wide')
     st.title('Certificaciones laborales y contractuales')
-    st.caption('ATENEA · Busca el contrato, revisa las obligaciones y descarga el documento Word.')
+    st.caption('ATENEA � Busca el contrato, revisa las obligaciones y descarga el documento Word.')
     with st.sidebar:
-        st.header('Fuente de información')
-        st.caption('La consulta usa la base maestra contractual. Las obligaciones específicas se toman de su columna consolidada.')
-        with st.expander('Configurar o actualizar la conexión'):
+        st.header('Fuente de informaci�n')
+        st.caption('La consulta usa la base maestra contractual. Las obligaciones espec�ficas se toman de su columna consolidada.')
+        with st.expander('Configurar o actualizar la conexi�n'):
             par_url = st.text_input('URL de la base maestra', value=setting('ORACLE_PAR_URL') or setting('SECOP_CSV_URL'), type='password', key='par_url')
             upload = st.file_uploader('CSV alternativo (opcional)', type=['csv'], key='base_csv')
             if st.button('Actualizar base', key='refresh'):
                 catalog_from_csv.clear()
                 reset_result()
-                st.success('La próxima búsqueda descargará la base maestra nuevamente.')
-        with st.expander('Datos de expedición'):
+                st.success('La pr�xima b�squeda descargar� la base maestra nuevamente.')
+        with st.expander('Datos de expedici�n'):
             issued = st.date_input('Fecha del documento', value=datetime.now(ZoneInfo('America/Bogota')).date())
             signer = st.text_input('Nombre del firmante (opcional)', value=setting('FIRMANTE'))
-            role = st.text_input('Cargo', value=setting('CARGO_FIRMANTE', 'Subgerencia de Gestión Administrativa'))
-            logo = st.file_uploader('Logo institucional (opcional)', type=['png', 'jpg', 'jpeg'])
-        st.caption('El Word queda como borrador para revisión y firma. No se agrega una firma digital.')
+            role = st.text_input('Cargo', value=setting('CARGO_FIRMANTE', 'Subgerencia de Gesti�n Administrativa'))
+        st.caption('El Word queda como borrador para revisi�n y firma. No se agrega una firma digital.')
     upload_data = upload.getvalue() if upload else None
     generation_mode = st.radio(
-        'Modo de generación',
+        'Modo de generaci�n',
         ['Certificado individual', 'Descargas masivas'],
         horizontal=True,
         key='generation_mode',
     )
     if generation_mode == 'Descargas masivas':
-        render_bulk(issued, signer, role, logo, upload_data, par_url)
+        render_bulk(issued, signer, role, upload_data, par_url)
         return
 
     st.subheader('1. Buscar contrato')
-    mode = st.radio('Buscar por', ['Número del contrato', 'Objeto del contrato'], horizontal=True)
-    query = st.text_input('Número u objeto del contrato', placeholder='Ejemplo: ATENEA-003-2025 o palabras del objeto')
+    mode = st.radio('Buscar por', ['N�mero del contrato', 'Objeto del contrato'], horizontal=True)
+    query = st.text_input('N�mero u objeto del contrato', placeholder='Ejemplo: ATENEA-003-2025 o palabras del objeto')
     context = fingerprint([mode, query.strip(), hashlib.sha256(upload_data).hexdigest() if upload_data else par_url])
     if st.session_state.get('search_context') != context:
         reset_result()
@@ -295,13 +293,13 @@ def main():
     if st.button('Buscar contrato', type='primary', key='search'):
         reset_result()
         if not query.strip():
-            st.info('Ingresa el número del contrato o palabras de su objeto.')
+            st.info('Ingresa el n�mero del contrato o palabras de su objeto.')
             return
         if not upload_data and not par_url:
             st.info('Configura ORACLE_PAR_URL en los secretos de Streamlit o ingresa la URL en el panel lateral.')
             return
         try:
-            with st.spinner('Consultando la base contractual…'):
+            with st.spinner('Consultando la base contractual.'):
                 catalog = uploaded_catalog(upload_data) if upload_data else oracle_catalog(par_url)
                 matches = search(catalog, query, mode)
             st.session_state['catalog'] = catalog
@@ -318,15 +316,15 @@ def main():
         st.info('No se encontraron coincidencias. Prueba con otra referencia o con menos palabras del objeto.')
         return
     if len(matches) > 200:
-        st.info(f'Hay {len(matches)} coincidencias. Agrega palabras o el año para acotar a un máximo de 200.')
+        st.info(f'Hay {len(matches)} coincidencias. Agrega palabras o el a�o para acotar a un m�ximo de 200.')
         return
-    st.caption(f'{len(matches)} coincidencia(s). La selección usa el ID de contrato y la fila de la base.')
+    st.caption(f'{len(matches)} coincidencia(s). La selecci�n usa el ID de contrato y la fila de la base.')
     loaded_at = st.session_state.get('catalog_loaded_at')
     if loaded_at:
-        st.caption(f"{st.session_state['catalog_loaded_source']} consultado el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogotá).")
+        st.caption(f"{st.session_state['catalog_loaded_source']} consultado el {loaded_at:%d/%m/%Y a las %H:%M:%S} (hora de Bogot�).")
     by_key = {c.key: c for c in matches}
     selection = st.selectbox('Selecciona el contrato', list(by_key), index=0 if len(matches) == 1 else None,
-        format_func=lambda k: f'{by_key[k].fields["referencia"]} · {by_key[k].fields["contratista"]} · {by_key[k].fields["id_contrato"]} · fila {by_key[k].row_number}',
+        format_func=lambda k: f'{by_key[k].fields["referencia"]} � {by_key[k].fields["contratista"]} � {by_key[k].fields["id_contrato"]} � fila {by_key[k].row_number}',
         placeholder='Seleccionar una coincidencia', key='contract_select_' + context)
     if selection is None:
         return
@@ -344,14 +342,14 @@ def main():
     else:
         st.info('Sin observaciones reportadas en la base para este contrato.')
     st.caption('Fuente: observaciones_inferido de la base SECOP.')
-    st.subheader('Modificación reportada')
+    st.subheader('Modificaci�n reportada')
     modification_columns = [
-        ('Tipo de modificación', 'tipo_modificacion'),
+        ('Tipo de modificaci�n', 'tipo_modificacion'),
         ('Identificador', 'identificador_modificacion (modificaciones)'),
         ('Estado', 'estado_modificacion (modificaciones)'),
-        ('Fecha de aprobación', 'fecha_de_aprobacion (modificaciones)'),
+        ('Fecha de aprobaci�n', 'fecha_de_aprobacion (modificaciones)'),
     ]
-    st.dataframe([{label: text(contract.raw.get(column)) or 'Sin información'
+    st.dataframe([{label: text(contract.raw.get(column)) or 'Sin informaci�n'
                    for label, column in modification_columns}], hide_index=True)
     st.caption('Datos del registro seleccionado en la base SECOP. Esta tabla no representa el historial completo de modificaciones.')
     if allowed_url(contract.fields['url'], DOCUMENT_HOST):
@@ -361,7 +359,7 @@ def main():
             st.session_state.pop(key, None)
         warnings = []
         try:
-            with st.spinner('Consultando el proceso y sus documentos en SECOP…'):
+            with st.spinner('Consultando el proceso y sus documentos en SECOP.'):
                 try:
                     process = resolve_process(contract)
                 except SourceError as error:
@@ -374,7 +372,7 @@ def main():
     secop = st.session_state.get('secop')
     if secop is not None:
         rows, warnings = secop
-        st.caption(f'{len(rows)} documentos encontrados en las fuentes públicas de SECOP. La publicación en Datos Abiertos puede tener rezago.')
+        st.caption(f'{len(rows)} documentos encontrados en las fuentes p�blicas de SECOP. La publicaci�n en Datos Abiertos puede tener rezago.')
         for warning in warnings:
             st.warning(warning)
         if st.button('Ver inventario de documentos SECOP', key='inventory'):
@@ -382,12 +380,12 @@ def main():
         if st.session_state.get('show_inventory'):
             st.dataframe([{'Archivo': r.get('nombre_archivo', ''), 'Tipo': r.get('extensi_n', ''),
                            'Fecha': r.get('fecha_carga', ''), 'ID': r.get('id_documento', ''),
-                           'Proceso': r.get('proceso', ''), 'Asociación': r.get('_asociacion', ''),
+                           'Proceso': r.get('proceso', ''), 'Asociaci�n': r.get('_asociacion', ''),
                            'Fuente': DOCUMENT_DATASETS.get(r.get('_dataset'), ''), 'Descarga': document_url(r)}
                           for r in rows], hide_index=True)
         if st.button('Descargar todos los documentos de SECOP', key='archive', disabled=not rows):
             try:
-                with st.spinner('Descargando archivos y preparando el inventario…'):
+                with st.spinner('Descargando archivos y preparando el inventario.'):
                     st.session_state['secop_zip'] = build_archive(rows, contract.fields['referencia'])
             except SourceError as error:
                 st.error(str(error))
@@ -400,7 +398,7 @@ def main():
             st.download_button('Guardar ZIP de documentos SECOP', data, name, 'application/zip')
     year, year_origin = contract_year(contract)
     if year is None:
-        year = st.number_input('Año del contrato (confirma para elegir el documento)', min_value=2000,
+        year = st.number_input('A�o del contrato (confirma para elegir el documento)', min_value=2000,
                                max_value=2100, value=None, step=1, key='year_' + selection)
         year_origin = 'confirmado por el usuario'
     rule_context = (selection, year)
@@ -410,14 +408,14 @@ def main():
         st.session_state['selected_rule'] = rule_context
     source_label_text = source_label(year) if year is not None else 'minuta o estudio previo'
     if year is None:
-        st.info('No se identificó el año del contrato. Las obligaciones se cargarán desde la base maestra; confirma el año solo si necesitas consultar un PDF de SECOP.')
+        st.info('No se identific� el a�o del contrato. Las obligaciones se cargar�n desde la base maestra; confirma el a�o solo si necesitas consultar un PDF de SECOP.')
     else:
-        st.info(f'Las obligaciones se cargan de la columna obligaciones_específicas de la base maestra. Año del contrato: {year} ({year_origin}).')
+        st.info(f'Las obligaciones se cargan de la columna obligaciones_espec�ficas de la base maestra. A�o del contrato: {year} ({year_origin}).')
     if st.button('Cargar obligaciones de la base maestra', type='primary', key='prepare'):
         st.session_state.pop('output', None)
         st.session_state.pop('output_state', None)
         try:
-            with st.spinner('Cargando las obligaciones consolidadas de la base maestra…'):
+            with st.spinner('Cargando las obligaciones consolidadas de la base maestra.'):
                 options = {'documents': secop} if secop is not None else {}
                 st.session_state['prepared'] = prepare(contract, year=year, **options)
         except SourceError as e:
@@ -432,11 +430,11 @@ def main():
         sources = ([row for score, row in ranked_sources(prepared['documents'], contract.fields['referencia'], year) if score >= 80]
                    if year is not None else [])
         if sources:
-            row = st.selectbox('Documentos PDF o ZIP según el año del contrato', sources,
-                format_func=lambda r: f'{r.get("nombre_archivo")} · ID {r.get("id_documento")} · {r.get("fecha_carga", "")[:10]}', key='pdf_select_' + selection)
+            row = st.selectbox('Documentos PDF o ZIP seg�n el a�o del contrato', sources,
+                format_func=lambda r: f'{r.get("nombre_archivo")} � ID {r.get("id_documento")} � {r.get("fecha_carga", "")[:10]}', key='pdf_select_' + selection)
             if st.button('Extraer de este documento', key='extract_selected'):
                 try:
-                    with st.spinner('Leyendo el documento…'):
+                    with st.spinner('Leyendo el documento.'):
                         prepared = {**prepared, **extract_document(row, year)}
                     st.session_state['prepared'] = prepared
                 except SourceError as e:
@@ -448,10 +446,10 @@ def main():
                 st.session_state['prepared'] = prepared
             except SourceError as e:
                 st.error(str(e))
-        st.caption('Si la columna está vacía, puedes consultar SECOP, cargar un PDF o transcribir las obligaciones en el campo de revisión.')
+        st.caption('Si la columna est� vac�a, puedes consultar SECOP, cargar un PDF o transcribir las obligaciones en el campo de revisi�n.')
     extraction = prepared['extraction']
     document = prepared['document'] or {}
-    source_name = document.get('nombre_archivo', 'Transcripción manual')
+    source_name = document.get('nombre_archivo', 'Transcripci�n manual')
     source_url = document_url(document)
     pdf_sha = hashlib.sha256(prepared['pdf']).hexdigest() if prepared['pdf'] else ''
     token = fingerprint([selection, year, st.session_state['catalog'].sha256, pdf_sha, source_name])
@@ -461,41 +459,39 @@ def main():
     if extraction:
         st.success(f'{len(extraction.obligations)} obligaciones localizadas en {source_name}.')
         if document.get('_archivo_zip'):
-            st.caption(f'PDF extraído de: {document["_archivo_zip"]}.')
+            st.caption(f'PDF extra�do de: {document["_archivo_zip"]}.')
         if document.get('_dataset'):
-            st.caption(f'Fuente SECOP: {DOCUMENT_DATASETS.get(document["_dataset"], document["_dataset"])} · vinculado al {document.get("_asociacion", "contrato")}.')
+            st.caption(f'Fuente SECOP: {DOCUMENT_DATASETS.get(document["_dataset"], document["_dataset"])} � vinculado al {document.get("_asociacion", "contrato")}.')
         for warning in extraction.warnings:
             st.warning(warning)
-        with st.expander('Ver evidencia y páginas de origen'):
+        with st.expander('Ver evidencia y p�ginas de origen'):
             st.dataframe(extraction.obligations, hide_index=True)
             if prepared['pdf']:
                 st.download_button('Descargar PDF consultado', prepared['pdf'], limpiar_nombre_archivo(source_name), 'application/pdf')
-            st.text_area('Texto de la sección', extraction.section, height=250, disabled=True, key='section_' + token)
+            st.text_area('Texto de la secci�n', extraction.section, height=250, disabled=True, key='section_' + token)
     fields = dict(contract.fields)
-    labels = [('referencia', 'Número del contrato'), ('contratista', 'Contratista'),
-              ('tipo_documento', 'Tipo de documento'), ('documento', 'Identificación'),
+    labels = [('referencia', 'N�mero del contrato'), ('contratista', 'Contratista'),
+              ('tipo_documento', 'Tipo de documento'), ('documento', 'Identificaci�n'),
               ('valor', 'Valor total reportado'), ('estado', 'Estado del contrato'),
-              ('inicio', 'Fecha de inicio'), ('fin', 'Fecha de finalización'), ('plazo', 'Plazo contractual reportado')]
+              ('inicio', 'Fecha de inicio'), ('fin', 'Fecha de finalizaci�n'), ('plazo', 'Plazo contractual reportado')]
     cols = st.columns(2)
     for index, (key, label) in enumerate(labels):
         fields[key] = cols[index % 2].text_input(label, fields.get(key, ''), key=token + '_' + key)
     fields['objeto'] = st.text_area('Objeto contractual', fields['objeto'], height=120, key=token + '_objeto')
     original_items = extraction.obligations if extraction else []
     original_text = '\n'.join(o['texto'] for o in original_items)
-    raw = st.text_area('Obligaciones específicas (una por línea)', original_text, height=300, key=token + '_obligaciones')
+    raw = st.text_area('Obligaciones espec�ficas (una por l�nea)', original_text, height=300, key=token + '_obligaciones')
     obligations = [re.sub(r'^\d+[.)]\s+', '', line.strip()) for line in raw.splitlines() if line.strip()]
     manual_source = st.text_input('Fuente de las obligaciones transcritas', value='', key=token + '_manual_source') if not extraction else ''
     if not extraction and manual_source.strip():
         source_name = manual_source.strip()
-    logo_bytes = logo.getvalue() if logo else None
-    output_state = fingerprint([fields, obligations, issued, signer, role, source_name, source_url, pdf_sha, year,
-                                hashlib.sha256(logo_bytes).hexdigest() if logo_bytes else ''])
+    output_state = fingerprint([fields, obligations, issued, signer, role, source_name, source_url, pdf_sha, year])
     if st.session_state.get('output_state') != output_state:
         st.session_state.pop('output', None)
     st.subheader('3. Generar y descargar')
     if st.button('Generar certificado Word', type='primary', key='generate'):
         try:
-            content = build_certificate(fields, obligations, issued, signer, role, source_name, source_url, logo_bytes)
+            content = build_certificate(fields, obligations, issued, signer, role, source_name, source_url)
             trace = audit(contract, st.session_state['catalog'].sha256, fields, obligations, original_items,
                           source_name, pdf_sha, source_url, issued, signer, role, year=year, document=document)
             st.session_state['output'] = {'docx': content, 'audit': json.dumps(trace, ensure_ascii=False, indent=2).encode('utf-8')}
@@ -513,4 +509,5 @@ def main():
 
 if __name__ == '__main__':
     main()
+
 
