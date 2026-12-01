@@ -5,6 +5,7 @@ Conserva la estructura de ATENEA y corrige moneda, identificación y salidas en 
 import base64
 import io
 import re
+import unicodedata
 from pathlib import Path
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
