@@ -3,11 +3,12 @@
 Conserva la estructura de ATENEA y corrige moneda, identificación y salidas en memoria.
 """
 import base64
+import calendar
 import io
 import re
 import unicodedata
 from pathlib import Path
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 from docx import Document
@@ -143,7 +144,37 @@ def formatear_fecha_larga(value):
     return f'{day.day} de {MONTHS[day.month-1]} de {day.year}' if day else 'No informada'
 
 
-def formatear_tiempo_ejecucion(value):
+def _add_months(day, months):
+    month_index = day.month - 1 + months
+    year = day.year + month_index // 12
+    month = month_index % 12 + 1
+    day_of_month = min(day.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day_of_month)
+
+
+def _describe_months_days(months, days):
+    parts = []
+    if months:
+        parts.append(f'{months} mes' if months == 1 else f'{months} meses')
+    if days or not parts:
+        parts.append(f'{days} día' if days == 1 else f'{days} días')
+    return ' y '.join(parts)
+
+
+def formatear_tiempo_ejecucion(value, start=None, end=None):
+    first, last = parse_date(start), parse_date(end)
+    if first and last:
+        if last < first:
+            raise SourceError('La fecha de finalización es anterior a la de inicio.')
+        end_exclusive = last + timedelta(days=1)
+        months = (end_exclusive.year - first.year) * 12 + end_exclusive.month - first.month
+        anchor = _add_months(first, months)
+        if anchor > end_exclusive:
+            months -= 1
+            anchor = _add_months(first, months)
+        days = (end_exclusive - anchor).days
+        return _describe_months_days(months, days)
+
     raw = _clean_optional(value)
     if not raw:
         return 'No informado'
@@ -163,18 +194,9 @@ def formatear_tiempo_ejecucion(value):
         return raw
     if days < 0:
         return raw
-
-    # En esta presentación, 365 días equivalen a 12 meses; los días
-    # restantes se agrupan en meses de 30 días.
     years, remaining_days = divmod(days, 365)
     months, remaining_days = divmod(remaining_days, 30)
-    months += years * 12
-    parts = []
-    if months:
-        parts.append(f'{months} mes' if months == 1 else f'{months} meses')
-    if remaining_days or not parts:
-        parts.append(f'{remaining_days} día' if remaining_days == 1 else f'{remaining_days} días')
-    return ' y '.join(parts)
+    return _describe_months_days(years * 12 + months, remaining_days)
 
 def limpiar_nombre_archivo(value):
     value = re.sub(r'[\\/*?:"<>|\x00-\x1f]', '_', str(value))
@@ -302,7 +324,7 @@ def build_combined_certificate(entries, issued_on: date, signer='', role=''):
                              ('Valor total', formatear_valor_pesos(fields.get('valor'))),
                              ('Fecha de inicio', formatear_fecha_larga(fields.get('inicio'))),
                              ('Fecha de finalización', formatear_fecha_larga(fields.get('fin'))),
-                             ('Tiempo de ejecución', formatear_tiempo_ejecucion(fields.get('plazo')))]:
+                             ('Tiempo de ejecución', formatear_tiempo_ejecucion(fields.get('plazo'), fields.get('inicio'), fields.get('fin')))]:
             agregar_campo(doc, label, value)
 
         modification_applies, modification_text = _modification_details(fields)
@@ -384,7 +406,7 @@ def build_certificate(fields, obligations, issued_on: date, signer='', role='', 
     for label, value in [('Objeto', fields['objeto']), ('Valor total', money),
                          ('Fecha de inicio', formatear_fecha_larga(fields.get('inicio'))),
                          ('Fecha de finalización', formatear_fecha_larga(fields.get('fin'))),
-                         ('Tiempo de ejecución', formatear_tiempo_ejecucion(fields.get('plazo')))]:
+                         ('Tiempo de ejecución', formatear_tiempo_ejecucion(fields.get('plazo'), fields.get('inicio'), fields.get('fin')))]:
         agregar_campo(doc, label, value)
     if modification_applies:
         paragraph = agregar_parrafo(doc)
